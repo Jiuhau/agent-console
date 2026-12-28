@@ -8,9 +8,10 @@ One `Watch` per plugin goes round like this:
     failed   not tried again by itself: the user has to look (or, without autostart, the user's own start failed)
 
 Nothing here waits for a start command to end: usually it is the service itself. Every plugin is looked at in a
-thread of its own, so a slow or broken one holds up neither the others nor the page.
+shared pool, so slow checks can run concurrently without holding up the page.
 """
 from contextlib import suppress
+from concurrent.futures import ThreadPoolExecutor
 import threading
 import time
 
@@ -49,11 +50,12 @@ class Watch:
 class Supervisor:
     def __init__(self, registry, *, held=lambda ident: "", rescan=None, on_change=None, cancel=None,
                  check=5, retry=20, retry_max=300, times=5, often=5, often_minutes=30,
-                 clock=time.monotonic, wall=time.time):
+                 clock=time.monotonic, wall=time.time, on_recovery=None):
         self.registry = registry
         self.held = held                              # the console's own install action on this plugin, in words
         self.rescan = rescan or registry.scan
         self.on_change = on_change or (lambda: None)  # what waits for the user may have changed
+        self.on_recovery = on_recovery or (lambda ident: None)
         self.cancel = cancel or threading.Event()
         self.check, self.retry, self.retry_max, self.times = check, retry, retry_max, times
         self.often, self.often_minutes = often, often_minutes
@@ -61,6 +63,9 @@ class Supervisor:
         self._watches = {}
         self._tidy_at = 0.0
         self._lock = threading.Lock()
+        self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="plugin-watch")
+        self._wake = threading.Event()
+        self.hidden = False
 
     # ---------- which plugins ----------
     @staticmethod
@@ -77,11 +82,42 @@ class Supervisor:
 
     # ---------- the round ----------
     def run(self):
-        while True:
+        while not self.cancel.is_set():
+            self._wake.clear()
+            delay = self.check
             with suppress(Exception):
-                self.tick()
-            if self.cancel.wait(1):
-                return
+                delay = self.tick()
+            self._wake.wait(delay)
+
+    def close(self):
+        self.cancel.set()
+        self._wake.set()
+        with self._lock:
+            self._pool.shutdown(wait=False, cancel_futures=True)
+
+    def wake(self):
+        self._wake.set()
+
+    def set_hidden(self, hidden):
+        with self._lock:
+            self.hidden = hidden
+            self._tidy_at = 0
+            if not hidden:
+                for watch in self._watches.values():
+                    watch.look_at = 0
+        self._wake.set()
+
+    def recovering(self, ident):
+        with self._lock:
+            watch = self._watches.get(ident)
+            return watch and watch.phase in ("down", "starting")
+
+    def interval(self, watch):
+        if watch.phase == "starting":
+            return 1
+        if self.hidden and watch.phase not in ("down", "failed"):
+            return max(20, self.check)
+        return self.check
 
     def tick(self):
         plugins = {p.id: p for p in self.registry.active() if self.startable(p)}
@@ -89,16 +125,21 @@ class Supervisor:
             for ident in [i for i in self._watches if i not in plugins]:
                 del self._watches[ident]
         if self.clock() >= self._tidy_at:  # the program of a switched-off plugin may still be writing
-            self._tidy_at = self.clock() + self.check
+            self._tidy_at = self.clock() + (max(20, self.check) if self.hidden else self.check)
+            self.registry.expire_connections()
             for plugin in list(self.registry.listed):
                 if plugin.id not in plugins:
                     tidy(plugin)
         for ident, plugin in plugins.items():
             watch = self._watch(ident)
-            if watch.busy or self.clock() < watch.look_at:
-                continue
-            watch.busy = True
-            threading.Thread(target=self._look, args=(plugin, watch), name=f"plugin-watch-{ident}", daemon=True).start()
+            with self._lock:
+                if watch.busy or self.clock() < watch.look_at or self.cancel.is_set():
+                    continue
+                watch.busy = True
+                self._pool.submit(self._look, plugin, watch)
+        with self._lock:
+            due = min((w.look_at for w in self._watches.values() if not w.busy), default=self._tidy_at)
+            return max(0, min(due, self._tidy_at) - self.clock())
 
     def _look(self, plugin, watch):
         try:
@@ -106,8 +147,10 @@ class Supervisor:
         except Exception as err:
             write_log(plugin, f"看护它时出了意外错误：{type(err).__name__}")
         finally:
-            watch.look_at = self.clock() + (1 if watch.phase == "starting" else self.check)
-            watch.busy = False
+            with self._lock:
+                watch.look_at = self.clock() + self.interval(watch)
+                watch.busy = False
+            self._wake.set()
 
     def step(self, plugin, watch=None):
         """One look at one plugin: ask how it is, then do what follows from that."""
@@ -119,9 +162,13 @@ class Supervisor:
             return  # started by hand only, and nobody did
         ok, reason = self.registry.health(plugin.id, fresh=True)
         with watch.lock:
+            phase = watch.phase
             before = self._attention(watch, plugin)
             self._is_up(plugin, watch) if ok == "ok" else self._is_down(plugin, watch, reason)
             changed = before != self._attention(watch, plugin)
+            recovering = watch.phase in ("starting", "down")
+        if phase != watch.phase and (recovering or phase in ("down", "starting")):
+            self.on_recovery(plugin.id)
         if changed:
             self.on_change()
 
@@ -264,6 +311,8 @@ class Supervisor:
             watch.failures, watch.why, watch.fell, watch.pulling = 0, "", False, False
             problem = self._start(plugin, watch, manual=True) or watch.why
             watch.look_at = 0.0
+        self._wake.set()
+        self.on_recovery(plugin.id)
         self.on_change()
         if problem:
             raise ValueError(problem)

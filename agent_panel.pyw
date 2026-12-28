@@ -272,7 +272,7 @@ class Panel:
     """Unified Agent Console controller owning state, the watching of plugins, server, and WebView2."""
 
     def __init__(self, root, data_root=DATA_ROOT, autorefresh=True, *, start_webview=True, plugins=None, installer=None,
-                 config=None, registry_file=None):
+                 config=None, registry_file=None, background=False):
         self.root = root
         self.data_root = Path(data_root)
         self.config = config or panel_config.Config()
@@ -288,7 +288,7 @@ class Panel:
         self.plugins.scan()  # now without what was only half installed, and with the places of what is not here
         self.supervisor = Supervisor(
             self.plugins, held=self.installer.working_on, rescan=self._api_plugins_scan, on_change=self._supervised,
-            cancel=self.cancel, check=self.config.pluginCheckSeconds, retry=self.config.pluginRetrySeconds,
+            on_recovery=self._ask_alerts, cancel=self.cancel, check=self.config.pluginCheckSeconds, retry=self.config.pluginRetrySeconds,
             retry_max=self.config.pluginRetryMaxSeconds, times=self.config.pluginRetryTimes,
             often=self.config.pluginOftenTimes, often_minutes=self.config.pluginOftenMinutes)
         self.plugins.tell = self.supervisor.tell
@@ -298,6 +298,9 @@ class Panel:
         self.todo_at = None
         self.todo_busy = self.todo_again = False
         self.plugin_alerts = {}  # plugin -> (dots per page, to-do mark)
+        self._alerts_wake = threading.Event()
+        self._alerts_reset = threading.Event()
+        self.hidden = background
         self.ask_alerts = set()  # plugins to ask at the next look, without waiting for their turn
         self.registry_file = Path(registry_file or REGISTRY_FILE)
         self.registry_stamp = self._registry_stamp()
@@ -344,7 +347,7 @@ class Panel:
             "page_guide": self._guide,
             "get_guide": self._api_guide,
             "guide_action": self._api_guide_action,
-            "plugin_posted": self.ask_alerts.add,
+            "plugin_posted": self._ask_alerts,
             "plugins_alerts": self._api_plugins_alerts,
         }, plugins=self.plugins)
 
@@ -390,7 +393,10 @@ class Panel:
         self._window_icons = apply_window_icons(root, icon_ico)
         mark_window(root, instance_token(self.data_root))
         self.window_handle = _top(root)
-        self.front = in_front(self.window_handle)
+        self.front = not self.hidden and in_front(self.window_handle)
+        if self.hidden:
+            self.webview.suspend()
+            self.supervisor.set_hidden(True)
 
         self.poll_timer = root.after(80, self.poll)
         if autorefresh:
@@ -503,6 +509,8 @@ class Panel:
 
     def _api_plugins_scan(self):
         self.plugins.scan()
+        self.supervisor.wake()
+        self._alerts_wake.set()
 
     def _api_plugins_enable(self, payload):
         ident, enabled = payload.get("id"), payload.get("enabled")
@@ -510,7 +518,7 @@ class Panel:
             raise ValueError("不能启停这个插件")
         with self._lock:
             self.plugins.disabled = self.settings.set_plugin_enabled(ident, enabled)
-        self.plugins.scan()
+        self._api_plugins_scan()
         self.todo_last.pop(ident, None)
         self.update_todo()
         self.broadcast_state()
@@ -622,20 +630,34 @@ class Panel:
         plugin = self.plugins.get(payload.get("id"))
         if not plugin or plugin.state != "ok" or plugin.alerts is None:
             raise ValueError("这个插件没有提醒")
-        self.ask_alerts.add(plugin.id)
+        self._ask_alerts(plugin.id)
         return {"ok": True}
+
+    def _ask_alerts(self, ident):
+        self.ask_alerts.add(ident)
+        self._alerts_wake.set()
 
     def _watch_alerts(self):
         due = {}
-        while not self.cancel.wait(1):
+        while not self.cancel.is_set():
+            self._alerts_wake.clear()
+            if self._alerts_reset.is_set():
+                self._alerts_reset.clear()
+                due.clear()
+            delay = ALERT_SECONDS
             try:
                 self._read_alerts(due)
+                delay = max(0, min(due.values()) - time.monotonic()) if due else None
             except Exception:
                 pass  # a plugin's answer must never stop the watching of the others
+            self._alerts_wake.wait(delay)
 
     def _read_alerts(self, due):
         now = time.monotonic()
         asking = {p.id: p for p in self.plugins.active() if p.state == "ok" and p.alerts is not None}
+        for ident in list(due):
+            if ident not in asking:
+                del due[ident]
         dots_changed = todo_changed = False
         for ident in list(self.plugin_alerts):
             if ident not in asking:
@@ -647,7 +669,10 @@ class Panel:
                 self.ask_alerts.discard(ident)
             elif now < due.get(ident, 0):
                 continue
-            due[ident] = now + plugin.alerts.get("seconds", ALERT_SECONDS)
+            seconds = plugin.alerts.get("seconds", ALERT_SECONDS)
+            if self.hidden and not self.supervisor.recovering(ident):
+                seconds = max(seconds, 20)
+            due[ident] = now + seconds
             found = None
             if self.plugins.health(ident)[0] == "ok":
                 try:
@@ -806,6 +831,23 @@ class Panel:
         self.poll_timer = None
         if self.closed:
             return
+        changed = self._drain_inbox()
+        if not self.hidden and self.window_handle and (front := in_front(self.window_handle)) != self.front:
+            self.front = front
+            self.server.broadcast("front", {"front": front})
+
+        if time.monotonic() - self.accounts_looked >= (15 if self.hidden else 2):
+            self.accounts_looked = time.monotonic()
+            changed |= self._read_accounts()
+
+        if self.autorefresh and (self.todo_at is None or time.monotonic() - self.todo_at > PENDING_SECONDS):
+            self.update_todo()
+        if changed:
+            self.broadcast_state()
+        if not self.closed:
+            self.poll_timer = self.root.after(750 if self.hidden else 200, self.poll)
+
+    def _drain_inbox(self):
         changed = False
         while True:
             try:
@@ -830,20 +872,11 @@ class Panel:
                 except tk.TclError:
                     pass
 
-        if self.window_handle and (front := in_front(self.window_handle)) != self.front:
-            self.front = front
-            self.server.broadcast("front", {"front": front})  # the page keeps refreshing; only its animations stop
+        return changed
 
-        if time.monotonic() - self.accounts_looked >= 1:
-            self.accounts_looked = time.monotonic()
-            changed |= self._read_accounts()
-
-        if self.autorefresh and (self.todo_at is None or time.monotonic() - self.todo_at > PENDING_SECONDS):
-            self.update_todo()
-        if changed:
+    def _tray_inbox(self):
+        if not self.closed and not self.ui_inbox.empty() and self._drain_inbox():
             self.broadcast_state()
-        if not self.closed:
-            self.poll_timer = self.root.after(80, self.poll)
 
     # ==================== Window & Tray Lifecycle ====================
     def remember_geometry(self):
@@ -864,14 +897,35 @@ class Panel:
             self.close()
             return
         self.remember_geometry()
+        self._hide()
         self.root.withdraw()
+
+    def _hide(self):
+        self.hidden = True
+        self.front = False
+        self.webview.suspend()
+        self.supervisor.set_hidden(True)
+        self.server.broadcast("front", {"front": False})
 
     def show_from_tray(self):
         self.root.deiconify()
         self.root.lift()
         self.root.focus_force()
         native_style(self.root, self.theme)
-        self.webview.resize()
+        self._resume()
+
+    def _resume(self):
+        self.hidden = False
+        self.webview.resume()
+        self.supervisor.set_hidden(False)
+        self._alerts_reset.set()
+        self._alerts_wake.set()
+        self.front = bool(self.window_handle and in_front(self.window_handle))
+        self.accounts_looked = 0
+        self.server.broadcast("resume", self.snapshot())
+        if self.poll_timer is not None:
+            self.root.after_cancel(self.poll_timer)
+        self.poll_timer = self.root.after(0, self.poll)
 
     def show_page_from_tray(self, page):
         with self._lock:
@@ -883,7 +937,8 @@ class Panel:
         if self.closed:
             return
         self.closed = True
-        self.cancel.set()
+        self.supervisor.close()
+        self._alerts_wake.set()
         with suppress(OSError):
             drop_link(self.data_root)
         if self.poll_timer is not None:
@@ -901,6 +956,7 @@ class Panel:
             mark_window(self.root, instance_token(self.data_root), False)
         self.webview.close()
         self.server.close()
+        self.plugins.close()
         try:
             self.root.destroy()
         except tk.TclError:
@@ -927,13 +983,15 @@ def main():
         root = tk.Tk()
         if options.background or options.no_activate:
             root.withdraw()
-        panel = Panel(root, options.data_dir, config=config)
+        panel = Panel(root, options.data_dir, config=config, background=options.background)
         panel.leave_word()
         panel.tray = TrayIcon(root, instance_token(options.data_dir), APP_ROOT / "assets" / "panel.ico", TITLE,
                               panel.show_from_tray, panel.close,
                               on_todo=lambda: panel.show_page_from_tray("todo"), items=panel.tray_items)
+        panel.tray.on_poll = panel._tray_inbox
         if options.background and not panel.tray.window:
             show_without_activation(root)
+            panel._resume()
         if options.no_activate:
             show_without_activation(root)
         try:

@@ -12,7 +12,9 @@ import json
 import os
 from pathlib import Path
 import re
+import select
 import shutil
+import socket
 import subprocess
 import threading
 import time
@@ -263,14 +265,28 @@ def token_path(plugin):
     return plugin.folder / os.path.expandvars(plugin.api["tokenFile"])  # an absolute one stays as it is
 
 
+_tokens = {}
+_token_lock = threading.Lock()
+
+
 def read_token(plugin):
-    try:
-        token = token_path(plugin).read_text(encoding="utf-8-sig").strip()
-    except (OSError, UnicodeError):
-        raise PluginError("还没启动过（读不到它的令牌文件）") from None
-    if not token or len(token) > 4000 or not token.isascii() or not token.isprintable():
-        raise PluginError("令牌文件内容不对")
-    return token
+    path = token_path(plugin)
+    with _token_lock:
+        try:
+            info = path.stat()
+            stamp = info.st_mtime_ns, info.st_size
+            cached = _tokens.get(path)
+            if cached and cached[0] == stamp:
+                return cached[1]
+            _tokens.pop(path, None)
+            token = path.read_text(encoding="utf-8-sig").strip()
+        except (OSError, UnicodeError):
+            _tokens.pop(path, None)
+            raise PluginError("还没启动过（读不到它的令牌文件）") from None
+        if not token or len(token) > 4000 or not token.isascii() or not token.isprintable():
+            raise PluginError("令牌文件内容不对")
+        _tokens[path] = stamp, token
+        return token
 
 
 def token_to_hide(plugin):
@@ -286,35 +302,133 @@ def tidy(plugin):
     tidy_log(plugin, token_to_hide(plugin))
 
 
-def request(plugin, method, path, body=None, timeout=15):
-    """One request to a plugin's own interface. Returns (status, value); the token never comes back."""
+class Connections:
+    """Lease one connection to one caller. Only fully consumed replies go back."""
+    idle_seconds = 30
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.idle = {}
+        self.closed = False
+
+    def expire(self):
+        with self.lock:
+            self._expire()
+
+    def _expire(self):
+        now = time.monotonic()
+        for key, entries in list(self.idle.items()):
+            while entries and now - entries[0][0] >= self.idle_seconds:
+                entries.pop(0)[1].close()
+            if not entries:
+                del self.idle[key]
+
+    def take(self, address, timeout):
+        with self.lock:
+            self._expire()
+            entries = self.idle.get(address)
+            if entries:
+                _, conn = entries.pop()
+                if not entries:
+                    del self.idle[address]
+                conn.timeout = timeout
+                return conn
+        return http.client.HTTPConnection(*address, timeout=timeout)
+
+    def put(self, address, conn):
+        with self.lock:
+            if not self.closed and len(self.idle.get(address, ())) < 4:
+                self.idle.setdefault(address, []).append((time.monotonic(), conn))
+                return
+        conn.close()
+
+    def close(self):
+        with self.lock:
+            self.closed = True
+            for entries in self.idle.values():
+                for _, conn in entries:
+                    conn.close()
+            self.idle.clear()
+
+
+_connections = Connections()
+
+
+def _exchange(pool, address, method, path, payload, token, timeout):
+    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+    for attempt in range(2):
+        conn = pool.take(address, timeout)
+        reused = conn.sock is not None
+        keep = False
+        try:
+            if reused:
+                conn.sock.settimeout(timeout)
+                # A peer can close an idle socket without a Connection header.
+                if select.select([conn.sock], [], [], 0)[0]:
+                    if not attempt:
+                        continue
+                    raise ConnectionResetError
+            conn.request(method, path, payload, headers)
+            response = conn.getresponse()
+            raw = response.read(REPLY_LIMIT + 1)
+            if response.length and len(raw) <= REPLY_LIMIT:
+                raise http.client.IncompleteRead(raw, response.length)
+            keep = not response.will_close and response.isclosed() and len(raw) <= REPLY_LIMIT
+            return response.status, raw
+        except (OSError, http.client.HTTPException) as error:
+            # Never replay a POST whose effects may already have taken place.
+            if not reused or attempt or method != "GET" or isinstance(error, socket.timeout):
+                raise PluginError("没启动（连不上它的本机端口）") from None
+        finally:
+            if keep:
+                pool.put(address, conn)
+            else:
+                conn.close()
+
+
+_json_strings = re.compile(r'"(?:[^"\\]|\\.)*"')
+
+
+def _contains_token(text, token):
+    if token in text:
+        return True
+    if "\\" not in text:
+        return False
+    # Inspect each escaped literal, including keys and overwritten duplicate keys.
+    return any("\\" in literal and token in json.loads(literal)
+               for literal in _json_strings.findall(text))
+
+
+def _invalid_constant(_):
+    raise ValueError
+
+
+def _request(plugin, method, path, body, timeout, pool, raw_reply):
     if method not in ("GET", "POST") or not _data_path(path):
         raise PluginError("接口路径不对")
     ours(plugin.folder)
     token = read_token(plugin)
-    host, port = loopback_address(plugin.api["url"])
-    connection = http.client.HTTPConnection(host, port, timeout=timeout)
-    try:
-        payload = json.dumps(body, ensure_ascii=False).encode("utf-8") if method == "POST" else None
-        connection.request(method, path, payload, {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
-        response = connection.getresponse()
-        status, raw = response.status, response.read(REPLY_LIMIT + 1)
-    except (OSError, http.client.HTTPException):
-        raise PluginError("没启动（连不上它的本机端口）") from None
-    finally:
-        connection.close()
+    address = loopback_address(plugin.api["url"])
+    payload = json.dumps(body, ensure_ascii=False).encode("utf-8") if method == "POST" else None
+    status, raw = _exchange(pool, address, method, path, payload, token, timeout)
     if status in (401, 403):
         raise PluginError("令牌对不上，重启它再试")
     if len(raw) > REPLY_LIMIT:
         raise PluginError("它的回复太大")
     try:
-        value = json.loads(raw.decode("utf-8"))
-        text = json.dumps(value, ensure_ascii=False)
+        text = raw.decode("utf-8")
+        value = json.loads(text, parse_constant=_invalid_constant)
+        leaked = _contains_token(text, token)
     except (UnicodeError, ValueError, RecursionError):
         raise PluginError("它的回复读不懂") from None
-    if token in text or json.dumps(token)[1:-1] in text:
+    if leaked:
         raise PluginError("它的回复里带着令牌，已拦下")
-    return status, value
+    return status, raw if raw_reply else value
+
+
+def request(plugin, method, path, body=None, timeout=15, *, pool=_connections):
+    """One request to a plugin's own interface. Returns (status, value)."""
+    return _request(plugin, method, path, body, timeout, pool, False)
 
 
 def agent_accounts(status, value):
@@ -367,6 +481,8 @@ class Registry:
         self.disabled = set(disabled)
         self._lock = threading.RLock()
         self._health = {}
+        self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="plugin-health")
+        self._connections = Connections()
         self.launching = threading.Lock()  # held while a start command is given, so an install action can wait for it
         self.started = {}  # plugin -> the process of its last start command
         self.tell = lambda plugin: {}  # what the console does about an interface that is not running
@@ -491,10 +607,19 @@ class Registry:
 
     # ---------- local data interfaces ----------
     def call(self, ident, method, path, body=None, timeout=None):
+        return self._call(ident, method, path, body, timeout, False)
+
+    def call_raw(self, ident, method, path, body=None, timeout=None):
+        return self._call(ident, method, path, body, timeout, True)
+
+    def _call(self, ident, method, path, body, timeout, raw_reply):
         plugin = self.get(ident)
         if not plugin or plugin.state != "ok" or not plugin.remote:
             raise PluginError("没有这个插件的数据接口")
-        return request(plugin, method, path, body, timeout or declared_seconds(plugin, path) or CALL_SECONDS)
+        seconds = timeout or declared_seconds(plugin, path) or CALL_SECONDS
+        if raw_reply:
+            return _request(plugin, method, path, body, seconds, self._connections, True)
+        return request(plugin, method, path, body, seconds, pool=self._connections)
 
     def health(self, ident, fresh=False):
         """('ok' | 'stopped', reason). Only plugins with a data interface can be stopped."""
@@ -517,8 +642,14 @@ class Registry:
         """Ask several at once: waiting for ones that are not running must not add up."""
         remote = [p.id for p in plugins if p.remote and p.state == "ok"]
         if len(remote) > 1:
-            with ThreadPoolExecutor(max_workers=8) as pool:
-                list(pool.map(lambda ident: self.health(ident, fresh), remote))
+            list(self._pool.map(lambda ident: self.health(ident, fresh), remote))
+
+    def expire_connections(self):
+        self._connections.expire()
+
+    def close(self):
+        self._pool.shutdown(wait=False, cancel_futures=True)
+        self._connections.close()
 
     def forget_health(self, ident):
         self._health.pop(ident, None)

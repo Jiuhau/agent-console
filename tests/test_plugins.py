@@ -1,6 +1,6 @@
+import isolation
 """Plugin manifests, states, safety rules and the web routes that serve them."""
 
-import isolation  # noqa: F401  first of all
 
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -458,7 +458,7 @@ class SlowDotsAndBoot(Case):
         root = self.remote("late", port=server.server_address[1])
         waited = []
         original = panel_plugins.request
-        panel_plugins.request = lambda plugin, method, path, body, timeout: waited.append(timeout) or (200, {})
+        panel_plugins.request = lambda plugin, method, path, body, timeout, **kwargs: waited.append(timeout) or (200, {})
         self.addCleanup(setattr, panel_plugins, "request", original)
         registry = self.registry()
         registry.call("demo", "GET", "/slow")
@@ -498,6 +498,9 @@ class SlowDotsAndBoot(Case):
         calls = []
         fake = SimpleNamespace(plugins=registry, plugin_alerts={}, supervisor=Supervisor(registry), update_todo=lambda: calls.append("todo"), ask_alerts=set(),
                                broadcast_state=lambda: calls.append("state"))
+        fake.hidden = False
+        fake._alerts_wake = threading.Event()
+        fake._ask_alerts = MethodType(panel.Panel._ask_alerts, fake)
         read = lambda due: panel.Panel._read_alerts(fake, due)
         read({})
         self.assertEqual(panel.Panel._alert_dots(fake), {"pluginAlerts": {"demo": {"alert": True, "badge": 3}}})

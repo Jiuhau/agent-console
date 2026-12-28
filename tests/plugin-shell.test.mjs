@@ -65,7 +65,7 @@ function shell(plugins, factories, addAgent = {}, guide) {
   runInNewContext(read('todo.js'), context);
   runInNewContext(read('guide.js'), context);
   runInNewContext(read('app.js').replace('  boot();', `
-    Object.assign(globalThis, { activateAll, switchPage, renderSidebar, applyStatePayload, applyFront, failures, instances, els, submitModal, canAddAgent, canOpenTask, openTask, pollPlugins, todo, renderAgentIcon });
+    Object.assign(globalThis, { activateAll, switchPage, renderSidebar, applyStatePayload, applyFront, failures, instances, els, submitModal, canAddAgent, canOpenTask, openTask, pollPlugins, todo, renderAgentIcon, connectEvents });
     activateAll();
     guide.init();`), context);
   return { c: context, elements, errors, posts, replies };
@@ -668,6 +668,21 @@ test('what the console itself needs the user for has its own cards', () => {
   const card = s.c.todo.card({ id: 'console:down:off', kind: 'down', source: 'console', plugin: 'off', title: '「off」的接口没在跑', text: '找不到<它>', log: 'x.log' });
   assert.match(card, /接口没在跑[\s\S]*找不到&lt;它&gt;[\s\S]*启动记录：x\.log[\s\S]*data-todo="start"[\s\S]*启动/);
   assert.match(s.c.todo.card({ id: 'console:settings', kind: 'settings', source: 'console', title: 't', text: '改名放在 y' }), /改名放在 y[\s\S]*知道了/);
+});
+
+test('waking up applies the latest state and refreshes only the active page', () => {
+  const log = [];
+  const factory = id => () => ({ pages: { [id]: { refresh: () => log.push(id) } } });
+  const s = shell([plugin('one', 1), plugin('two', 2)], { one: factory('one'), two: factory('two') });
+  const events = {};
+  s.c.EventSource = class {
+    addEventListener(name, handler) { events[name] = handler; }
+  };
+  s.c.connectEvents();
+  s.c.switchPage('two', false);
+  events.resume({ data: JSON.stringify({ front: false, todoCount: 4 }) });
+  assert.equal(s.c.document.documentElement.classList.contains('not-in-front'), true);
+  assert.deepEqual(log, ['two']);
 });
 
 test('out of the front the whole page stops animating, back in front it moves again, and data keeps coming', () => {

@@ -76,7 +76,7 @@ class ConsoleServer:
         self.port = self._server.server_address[1]
         self.origin = f"http://127.0.0.1:{self.port}/"
         self.entry_url = f"{self.origin}?token={self.token}"
-        self._thread = threading.Thread(target=self._server.serve_forever, kwargs={"poll_interval": 0.2},
+        self._thread = threading.Thread(target=self._server.serve_forever, kwargs={"poll_interval": 0.5},
                                         name="console-http", daemon=True)
         self._thread.start()
 
@@ -91,7 +91,9 @@ class ConsoleServer:
             try:
                 box.put_nowait(message)
             except queue.Full:
-                pass
+                # Reconnect and resync instead of silently dropping a wake-up.
+                with self._lock:
+                    self._subscribers.discard(box)
 
     def close(self):
         with self._lock:
@@ -289,11 +291,12 @@ class ConsoleServer:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "接口路径不对"})
                     return
                 try:
-                    status, value = bridge.plugins.call(ident, method, path + ("?" + parsed.query if parsed.query else ""), payload)
+                    status, raw = bridge.plugins.call_raw(ident, method, path + ("?" + parsed.query if parsed.query else ""), payload)
                 except PluginError as err:
                     self._send_json(HTTPStatus.BAD_GATEWAY, {"ok": False, "error": str(err)})
                     return
-                self._send_json(status if 200 <= status < 600 else HTTPStatus.BAD_GATEWAY, value)
+                self._send_bytes(status if 200 <= status < 600 else HTTPStatus.BAD_GATEWAY,
+                                 raw, "application/json; charset=utf-8")
                 if method == "POST" and "plugin_posted" in bridge.handlers:
                     bridge.handlers["plugin_posted"](ident)
 
@@ -305,6 +308,7 @@ class ConsoleServer:
                         return
                     bridge._subscribers.add(box)
                 try:
+                    self.connection.settimeout(10)
                     self.send_response(HTTPStatus.OK)
                     self.send_header("Content-Type", "text/event-stream; charset=utf-8")
                     self.send_header("Cache-Control", "no-store")
@@ -313,8 +317,11 @@ class ConsoleServer:
                     self.wfile.write(b": connected\n\n")
                     self.wfile.flush()
                     while not bridge._closed:
+                        with bridge._lock:
+                            if box not in bridge._subscribers:
+                                break
                         try:
-                            chunk = box.get(timeout=15)
+                            chunk = box.get(timeout=30)
                         except queue.Empty:
                             self.wfile.write(b": keepalive\n\n")
                             self.wfile.flush()
