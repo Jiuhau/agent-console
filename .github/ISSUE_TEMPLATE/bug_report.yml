@@ -1,0 +1,18 @@
+name: 问题报告
+description: 描述可复现的问题
+body:
+  - type: markdown
+    attributes:
+      value: 请勿提交账号、令牌或日志。漏洞请通过私密报告渠道提交。
+  - type: input
+    id: environment
+    attributes:
+      label: 中控台版本、Windows 版本及相关插件版本
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤、预期结果和实际结果
+    validations:
+      required: true

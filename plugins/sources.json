@@ -1,0 +1,56 @@
+{
+  "items": [
+    {"id": "herdwarden", "name": "Herdwarden",
+     "version": "0.1.0.395",
+     "url": "https://github.com/Jiuhau/herdwarden/releases/download/v0.1.0.395/herdwarden-0.1.0.395.zip",
+     "sha256": "0b5ff1c37f40c29e6e74e9d5d6e74209c6fbfc530c172fd3c2bd7f81ebcebc73",
+     "description": "管几个 AI 账号的额度，在后台派活，看各个任务和窗口。",
+     "pages": [
+       {"id": "status", "title": "额度", "order": 10, "missing": "装上后，这里会显示各个 AI 账号还剩多少额度。", "icon": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/></svg>"},
+       {"id": "map", "title": "工作台", "order": 20, "missing": "装上后，这里会显示在开的 AI 窗口和后台任务，哪件事在等你。", "icon": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"6\" cy=\"6\" r=\"3\"/><circle cx=\"18\" cy=\"6\" r=\"3\"/><circle cx=\"18\" cy=\"18\" r=\"3\"/><path d=\"M9 6h6\"/><path d=\"M6 9v5a4 4 0 0 0 4 4h5\"/></svg>"},
+       {"id": "dispatch", "title": "派活", "order": 30, "missing": "装上后，这里会显示一个活派给哪个账号、哪个模型。", "icon": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M22 2 11 13\"/><path d=\"M22 2l-7 20-4-9-9-4z\"/></svg>"}
+     ],
+     "setup": {"order": 10, "text": "看各个 AI 账号还剩多少额度，给 AI 派活",
+       "signIn": {"title": "登录你的 AI", "text": "Claude、Codex、Kimi、Antigravity，有哪个登哪个"}},
+     "traces": [{"file": "%LOCALAPPDATA%\\Herdwarden\\location.json", "key": "install"}],
+     "startup": [{"task": "Agent-Scheduler-Autostart"}],
+     "guide": {
+       "needs": [
+         "Windows 10 或 11",
+         "Node.js 24.2 以上",
+         "PowerShell 7（启动 Claude 用）",
+         "Python 3.11 以上（后台派活用）",
+         "原版 Herdr",
+         "Claude Code、Codex、Kimi Code、Antigravity 命令行（agy）至少一种，已装好并登录"
+       ],
+       "steps": [
+         {"text": "点上面的「从文件安装」，选 Herdwarden 的安装包。额度、工作台、派活三页跟着装上"},
+         {"text": "照装完后插件管理页上写的「下一步」运行安装向导：登记账号，把派活工具接到每家 AI，开后台派活。向导先只说会改什么，确认了才改"},
+         {"text": "在 Herdr 里新开一个窗口启动 AI，把下面这句发给它，能列出账号就是接好了",
+          "commands": ["用 agent_control 的 options 看看能派谁"]}
+       ]
+     }},
+    {"id": "emulators", "name": "EmuWarden",
+     "version": "2.1.361.14620",
+     "url": "https://github.com/Jiuhau/emuwarden/releases/download/v2.1.361.14620/emuwarden-2.1.361.14620.zip",
+     "sha256": "c7d049903ed6d32fc63e7ec89e71eee66bca5ad33a226664066f5cb5f7842f7e",
+     "description": "EmuWarden：管本机的安卓模拟器，谁在用、开关机。",
+     "pages": [
+       {"id": "emulators", "title": "模拟器", "order": 40, "missing": "装上后，这里会显示本机的安卓模拟器开没开、谁在用。", "icon": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2.5\"/><line x1=\"10\" y1=\"18\" x2=\"14\" y2=\"18\"/></svg>"}
+     ],
+     "setup": {"order": 20, "text": "不用安卓模拟器就跳过", "optional": true},
+     "traces": [{"file": "%LOCALAPPDATA%\\EmuWarden\\location.json", "key": "installDir"},
+       {"file": "%LOCALAPPDATA%\\Programs\\EmuWarden\\EmuWarden.exe"}, {"run": "EmuWarden"}],
+     "startup": [{"run": "EmuWarden"}],
+     "guide": {
+       "needs": [
+         "Windows 10 或 11（64 位）",
+         "雷电模拟器 9 或 MuMu 模拟器 12"
+       ],
+       "steps": [
+         {"text": "点上面的「从文件安装」，选 EmuWarden 的安装包。装完自动启动，托盘里出现它的图标，模拟器页跟着装上"},
+         {"text": "照装完后插件管理页上写的「下一步」，把它接到你用的 AI 上，AI 才会用它操作模拟器"}
+       ]
+     }}
+  ]
+}

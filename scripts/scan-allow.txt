@@ -1,0 +1,9 @@
+# 文件通配 | 正则 | 理由
+panel_install.py | ^D:.+安装包.+x\.zip$ | 代码注释里编的示例路径
+tests/*.py | ^Z:/nonexistent | 故意写一个不存在的盘
+tests/test_install.py | ^user@example\.com$ | example.com 是约定的示例域名
+tests/test_plugins.py | ^(192\.168\.1\.[15]|80@evil\.test)$ | 测试插件地址必须是本机时用的反例
+tests/window-detail.test.mjs | ^D:/a\.md$ | 编的文件名
+tests/work-view.test.mjs | ^D:/x$ | 编的路径
+scripts/scan-allow.txt | ^[DZ]:/(nonexistent|a\\\.md\$|x\$)$ | 白名单里写的就是上面这些例子
+assets/pi.png | ^KM[d]$ | 图标二进制字节偶发命中三字母词

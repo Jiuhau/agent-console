@@ -1,0 +1,7 @@
+# 公开版不带的文件和目录（相对仓库根，目录以 / 结尾）。扫描和打公开包都按这份清单。
+# 项目内部约定
+AGENTS.md
+CLAUDE.md
+.agents/
+# 内部设计稿
+docs/four-projects-design.md
