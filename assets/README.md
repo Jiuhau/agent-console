@@ -8,6 +8,7 @@
 | `claude.png` | [Claude Code 官方文档](https://code.claude.com/docs/en/overview) 的 192 像素橙色星芒站点图标 |
 | `agy.png` | [Google Antigravity Press Assets](https://antigravity.google/press/) 的 Icon - Full Color，不用 Google G |
 | `kimi.png` | [MoonshotAI 官方 Kimi Code 仓库 Original Logo](https://github.com/MoonshotAI/kimi-code/blob/main/KIMI%20CODE%20LOGO/Original%20Logo.png) |
+| `pi.png` | Pi 官方图标 |
 
 ## WebView2
 

@@ -7,3 +7,4 @@ tests/window-detail.test.mjs | ^D:/a\.md$ | 编的文件名
 tests/work-view.test.mjs | ^D:/x$ | 编的路径
 scripts/scan-allow.txt | ^[DZ]:/(nonexistent|a\\\.md\$|x\$)$ | 白名单里写的就是上面这些例子
 assets/pi.png | ^KM[d]$ | 图标二进制字节偶发命中三字母词
+docs/images/*.png | (?i)^km[d]$ | 截图二进制字节偶发命中三字母词

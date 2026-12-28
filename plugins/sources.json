@@ -11,7 +11,7 @@
        {"id": "dispatch", "title": "派活", "order": 30, "missing": "装上后，这里会显示一个活派给哪个账号、哪个模型。", "icon": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M22 2 11 13\"/><path d=\"M22 2l-7 20-4-9-9-4z\"/></svg>"}
      ],
      "setup": {"order": 10, "text": "看各个 AI 账号还剩多少额度，给 AI 派活",
-       "signIn": {"title": "登录你的 AI", "text": "Claude、Codex、Kimi、Antigravity，有哪个登哪个"}},
+       "signIn": {"title": "登录你的 AI", "text": "Claude、Codex、Kimi、Antigravity、Pi，有哪个登哪个"}},
      "traces": [{"file": "%LOCALAPPDATA%\\Herdwarden\\location.json", "key": "install"}],
      "startup": [{"task": "Agent-Scheduler-Autostart"}],
      "guide": {
@@ -21,7 +21,7 @@
          "PowerShell 7（启动 Claude 用）",
          "Python 3.11 以上（后台派活用）",
          "原版 Herdr",
-         "Claude Code、Codex、Kimi Code、Antigravity 命令行（agy）至少一种，已装好并登录"
+         "Claude Code、Codex、Kimi Code、Antigravity 命令行（agy）、Pi 至少一种，已装好并登录"
        ],
        "steps": [
          {"text": "点上面的「从文件安装」，选 Herdwarden 的安装包。额度、工作台、派活三页跟着装上"},

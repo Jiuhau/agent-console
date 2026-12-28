@@ -62,11 +62,25 @@ def words_file(given):
     return file if file.is_file() else None
 
 
+def public_github_owner():
+    remote = git("remote", "get-url", "origin").strip()
+    match = re.search(r"github\.com[:/]([^/\s]+)/[^/\s]+?$", remote, re.I)
+    return match.group(1).lower() if match else ""
+
+
 def identity():
-    """本机身份。太短或太常见的不查，免得满屏误报。"""
-    values = [os.environ.get("USERNAME", ""), git("config", "user.name").strip(), git("config", "user.email").strip()]
+    """本机身份。同时查全局与局部 git 身份，但排除 origin 公开 GitHub 仓库自身所属用户名。"""
+    owner = public_github_owner()
+    values = [
+        os.environ.get("USERNAME", ""),
+        git("config", "--global", "user.name").strip(),
+        git("config", "--global", "user.email").strip(),
+        git("config", "user.name").strip(),
+        git("config", "user.email").strip(),
+    ]
     return [v for v in dict.fromkeys(values)
-            if len(v) >= (2 if not v.isascii() else 4) and v.lower() not in ("user", "admin", "root", "administrator")]
+            if len(v) >= (2 if not v.isascii() else 4)
+            and v.lower() not in ("user", "admin", "root", "administrator", owner)]
 
 
 def main():

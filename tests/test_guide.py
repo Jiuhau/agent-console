@@ -158,7 +158,7 @@ class InTheConsole(Case):
         data = view._api_guide()
         self.assertEqual([(s["kind"], s["id"], s["state"], s["text"]) for s in data["steps"]], [
             ("install", "herdwarden", "todo", "看各个 AI 账号还剩多少额度，给 AI 派活"),
-            ("signIn", "herdwarden", "waiting", "Claude、Codex、Kimi、Antigravity，有哪个登哪个"),
+            ("signIn", "herdwarden", "waiting", "Claude、Codex、Kimi、Antigravity、Pi，有哪个登哪个"),
             ("install", "emulators", "todo", "不用安卓模拟器就跳过")])
         self.assertEqual([(m["id"], m["name"], m["package"]) for m in data["managers"]],
                          [("herdwarden", "Herdwarden", True), ("emulators", "EmuWarden", True)])
