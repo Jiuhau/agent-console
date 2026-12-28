@@ -43,7 +43,10 @@ RECOVERY_LIMIT = 3       # automatic recoveries allowed within the window below;
 RECOVERY_WINDOW = 120    # seconds
 RECOVERY_DELAYS_MS = (500, 1500, 3000)
 CREATE_TIMEOUT = 60      # seconds for WebView2 to hand over a browser
-WATCH_MS = 250           # how often a shown page is looked after
+WATCH_MS = 1000           # how often a shown page is looked after
+HIDDEN_WATCH_MS = 2500
+WEBVIEW3 = UUID("a0d6df20-3b92-416d-aa0c-437a9c727857").bytes_le
+SUSPEND_HANDLER = "00f206a7-9d17-4605-91f6-4e8e4de192e3"
 RELOAD_TIMEOUT = 20      # seconds for a reloaded page to report in before the browser is rebuilt
 LOG_NAME = "webview.log"
 LOG_LIMIT = 64 * 1024    # one older file of the same size is kept beside it
@@ -234,6 +237,33 @@ class WebView:
     def navigate(self):
         checked(com_call(self.browser, 5, HRESULT, (wt.LPCWSTR, self.url)))
 
+    def _suspension_call(self, slot, *args):
+        # WebView2.h: ICoreWebView2_3 adds TrySuspend (68), Resume (69).
+        if not self.browser:
+            return False
+        interface = PVOID()
+        try:
+            checked(com_call(self.browser, 0, HRESULT, (ct.c_char_p, WEBVIEW3),
+                             (ct.POINTER(PVOID), ct.byref(interface))))
+            try:
+                checked(com_call(interface, slot, HRESULT, *args))
+                return True
+            finally:
+                com_call(interface, 2, wt.ULONG)
+        except (OSError, ValueError, ct.ArgumentError):
+            return False
+
+    def try_suspend(self, completed=lambda success: None):
+        callback = Callback(SUSPEND_HANDLER, (HRESULT, wt.BOOL),
+                            lambda error, result: completed(error >= 0 and bool(result)))
+        try:
+            return self._suspension_call(68, (PVOID, callback.address))
+        finally:
+            callback.release()
+
+    def resume(self):
+        return self._suspension_call(69)
+
     def set_visible(self, visible):
         if self.controller:
             checked(com_call(self.controller, 4, HRESULT, (wt.BOOL, visible)))
@@ -274,6 +304,8 @@ class WebViewHost(tk.Frame):
         self.log_path = state_dir / LOG_NAME
         self.view = None
         self.timer = None
+        self.hidden = self.suspended = False
+        self._suspending = None
         self.revealed = False
         self.ready_signaled = False
         self.recovering = None  # what is being done about a failure, until the page reports in again
@@ -319,14 +351,56 @@ class WebViewHost(tk.Frame):
                 self._log(f"recovered {self.recovering}")
                 self.recovering = None
             self._reveal()
+            self._schedule_watch()
+
+    def _schedule_watch(self):
+        self._cancel_timer()
+        delay = HIDDEN_WATCH_MS if self.hidden else WATCH_MS
+        self.timer = self.after(delay if self.revealed and not self.recovering else 80, self._poll_ready)
+
+    def suspend(self):
+        self.hidden = True
+        if self.revealed and not self.recovering:
+            self._schedule_watch()
+        view = self.view
+        if not view or not view.controller or self.suspended or self._suspending:
+            return
+        try:
+            view.set_visible(False)
+            attempt = self._suspending = object()
+
+            def completed(success):
+                # A late completion must not override a later show or rebuild.
+                if self._suspending is attempt:
+                    self._suspending = None
+                    self.suspended = success
+
+            if not view.try_suspend(completed):
+                self._suspending = None
+        except OSError:
+            self._suspending = None
+
+    def resume(self):
+        self.hidden = self.suspended = False
+        self._suspending = None
+        if self.view:
+            self.view.resume()
+            if self.revealed:
+                self._reveal()
+                self._schedule_watch()
+            else:
+                self.resize()
 
     def _reveal(self):
         if not self.view or self.view.error:
             return
-        try:
-            self.view.set_visible(True)
-        except OSError:
-            return  # the browser just went away; its report is on the way
+        if self.hidden:
+            self.suspend()
+        else:
+            try:
+                self.view.set_visible(True)
+            except OSError:
+                return  # the browser just went away; its report is on the way
         self.revealed = True
         self.message.place_forget()
         self.host.place(relwidth=1, relheight=1)
@@ -353,7 +427,7 @@ class WebViewHost(tk.Frame):
             elif time.monotonic() > self._deadline:
                 self._recover("rebuild", "start-timeout")
         if self.view and self.timer is None:
-            self.timer = self.after(WATCH_MS if self.revealed else 80, self._poll_ready)
+            self._schedule_watch()
 
     def _process_failed(self, view):
         failures, view.failures = view.failures, []
@@ -382,6 +456,10 @@ class WebViewHost(tk.Frame):
         self.ready_signaled = False
         if action == "reload":
             self._deadline = now + RELOAD_TIMEOUT
+            if self.hidden:
+                self._suspending = None
+                self.suspended = False
+                self.view.resume()
             try:
                 self.view.navigate()
                 return
@@ -410,6 +488,8 @@ class WebViewHost(tk.Frame):
         self.start()
 
     def _teardown(self, text):
+        self._suspending = None
+        self.suspended = False
         view, self.view = self.view, None
         self.revealed = False
         self.host.place_forget()
@@ -443,6 +523,8 @@ class WebViewHost(tk.Frame):
         if event is not None and event.widget is not self:
             return
         self._cancel_timer()
+        self._suspending = None
+        self.suspended = False
         if self.view:
             self.view.close()
             self.view = None

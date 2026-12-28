@@ -107,6 +107,7 @@ class TrayIcon:
         self.active = self.version4 = self.closed = self.registered = False
         self.retry = self.poll = None
         self.events = SimpleQueue()
+        self.on_poll = None
         self.class_name = tray_class(token)
         self.guid = GUID.from_buffer_copy(uuid5(NAMESPACE_URL, self.class_name).bytes_le)
         self.module = _module(None)
@@ -124,7 +125,7 @@ class TrayIcon:
                               None, None, self.module, None)
         if self.window:
             self._register_icon(5)
-            self.poll = self.root.after(50, self._poll_events)
+            self.poll = self.root.after(125, self._poll_events)
 
     @staticmethod
     def _load(path):
@@ -216,8 +217,10 @@ class TrayIcon:
             except Empty:
                 break
             action(*args)
+        if not self.closed and self.on_poll:
+            self.on_poll()
         if not self.closed:
-            self.poll = self.root.after(50, self._poll_events)
+            self.poll = self.root.after(125, self._poll_events)
 
     def _show_menu(self, position):
         if self.closed or not self.window:

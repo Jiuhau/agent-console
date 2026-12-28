@@ -904,8 +904,20 @@
     let opened = false;
     es.addEventListener('open', function () {
       // Whatever was sent while the line was down is gone, so read everything again.
-      if (opened) each('onReconnect');
+      if (opened) {
+        each('onReconnect');
+        apiGet('/api/state').then(function (payload) {
+          applyStatePayload(payload);
+          refreshPage();
+        }).catch(function () {});
+      }
       opened = true;
+    });
+    es.addEventListener('resume', function (ev) {
+      try {
+        applyStatePayload(JSON.parse(ev.data));
+        refreshPage();
+      } catch (_) {}
     });
     es.addEventListener('front', function (ev) {
       try { applyFront(JSON.parse(ev.data).front); } catch (_) {}
@@ -928,6 +940,16 @@
         if (msg && msg.message) showToast(msg.message);
       } catch (_) {}
     });
+  }
+
+  function refreshPage() {
+    if (state.page === 'todo') todo.load();
+    else if (state.page === 'plugins') pluginsPage.load();
+    else if (state.page === 'guide') guide.load();
+    else {
+      run(pageOf(state.page), 'refresh');
+      loadHosted();
+    }
   }
 
   function bindShell() {
@@ -963,13 +985,8 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'F5') {
         e.preventDefault();
-        if (state.page === 'todo') todo.load();
-        else if (state.page === 'plugins') window.location.reload();
-        else if (state.page === 'guide') guide.load();
-        else {
-          run(pageOf(state.page), 'refresh');
-          loadHosted();
-        }
+        if (state.page === 'plugins') window.location.reload();
+        else refreshPage();
         return;
       }
       if (e.key === 'Escape') {

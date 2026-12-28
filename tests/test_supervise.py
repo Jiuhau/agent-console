@@ -1,8 +1,8 @@
+import isolation
 """Keeping plugins' data interfaces running, the log of their starts, and settings files with a slip in them.
 
 No lasting program is started here: the health check and the start command are made up, and the clock is turned by hand.
 """
-import isolation  # noqa: F401  first of all
 
 import json
 import os
@@ -614,7 +614,7 @@ class Bell(World):
     """What the bell and the dots show while an interface is away."""
 
     def console(self):
-        fake = SimpleNamespace(plugins=self.reg, supervisor=self.watcher, plugin_alerts={}, todo_last={}, ask_alerts=set(), count=None, closed=False,
+        fake = SimpleNamespace(plugins=self.reg, supervisor=self.watcher, plugin_alerts={}, todo_last={}, ask_alerts=set(), count=None, closed=False, hidden=False,
                                _lock=threading.RLock(), sent=[], settings=Settings(self.home), config=panel_config.Config(),
                                data_root=self.home)
         for name in ("_api_pending", "_read_alerts", "_shell_todo", "_file_problems", "_api_settings_seen", "_alert_dots"):
