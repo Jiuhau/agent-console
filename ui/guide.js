@@ -5,9 +5,9 @@
 window.createGuidePage = function (app, initial) {
   const { esc, apiGet, apiPost, paint, showToast, copyText, dialog } = app;
   const POLL_MS = 5000;
-  const WORDS = { done: ['已完成', 'running'], todo: ['未完成', 'idle'], partial: ['还差中控台插件', 'attention'],
-    unknown: ['还没查到', 'idle'], skipped: ['已跳过', 'idle'] };
-  const waiting = function (after) { return ['等第 ' + after + ' 步', 'idle']; };
+  const WORDS = { done: ['已完成', 'running'], todo: ['未完成', 'idle'], partial: ['未安装插件', 'attention'],
+    unknown: ['状态未知', 'idle'], skipped: ['已跳过', 'idle'] };
+  const waiting = function (after) { return ['等待第 ' + after + ' 步', 'idle']; };
   let data = initial || { visible: false, steps: [], managers: [] };
   const loadedWith = data.plugins;
   let shown = null;  // the manager whose instructions are open
@@ -45,7 +45,7 @@ window.createGuidePage = function (app, initial) {
 
   function render() {
     if (!visible()) return;
-    paint(view(), '<div class="guide"><h2 class="guide-title">还差几步就能用</h2><ol class="guide-steps">' + data.steps.map(step).join('') +
+    paint(view(), '<div class="guide"><h2 class="guide-title">完成以下步骤</h2><ol class="guide-steps">' + data.steps.map(step).join('') +
       '</ol><div class="guide-foot">' + button('关闭', 'data-guide-close data-key="close"') + '</div></div>');
   }
 
@@ -90,9 +90,9 @@ window.createGuidePage = function (app, initial) {
     dialog('安装说明 · ' + m.name, '<div class="install-guide">' +
       (m.homepage ? '' : '<p class="install-note">暂无下载地址</p>') +
       '<p>' + (m.homepage ? button('打开下载页', 'data-guide-home', true) + ' ' : '') + button('从文件安装', 'data-guide-file', !m.homepage) + '</p>' +
-      (guide.needs.length ? '<p class="form-label">需要先有</p><ul class="install-needs">' +
+      (guide.needs.length ? '<p class="form-label">前置条件</p><ul class="install-needs">' +
         guide.needs.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
-      (guide.steps.length ? '<p class="form-label">按顺序做</p><ol class="install-steps">' + guide.steps.map(function (s, index) {
+      (guide.steps.length ? '<p class="form-label">操作步骤</p><ol class="install-steps">' + guide.steps.map(function (s, index) {
         return '<li><p>' + esc(s.text) + '</p>' + (s.commands.length ? '<div class="install-commands"><pre>' + esc(s.commands.join('\n')) +
           '</pre>' + button('复制', 'data-guide-copy="' + index + '"') + '</div>' : '') + '</li>';
       }).join('') + '</ol>' : '') + '</div>');

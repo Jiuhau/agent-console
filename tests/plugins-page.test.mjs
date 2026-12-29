@@ -31,7 +31,7 @@ test('a manager that would fill empty pages comes first, once, and names them', 
     [{ id: 'm1', name: '某某管家', description: '说明', planned: true, fills: ['one', 'two'], pages: ['第一页', '第二页'] }]);
   const html = s.html();
   assert.equal(html.split('某某管家').length, 2);
-  assert.match(html, /可以安装[\s\S]*某某管家[\s\S]*安装后新增页面：第一页、第二页[\s\S]*暂无下载地址，需从文件安装[\s\S]*安装说明[\s\S]*别的卡/);
+  assert.match(html, /可安装[\s\S]*某某管家[\s\S]*安装后新增页面：第一页、第二页[\s\S]*暂无下载地址，需从文件安装[\s\S]*安装说明[\s\S]*别的卡/);
   assert.match(html, /<details class="plugin-advanced"><summary[^>]*>高级选项<\/summary>[\s\S]*添加来源/);
   s.view.listeners.click({ target: { closest: (x) => (x === '[data-plugin-guide]' ? { getAttribute: () => 'm1' } : null) } });
   assert.deepEqual(s.manuals, ['m1']);
@@ -39,7 +39,7 @@ test('a manager that would fill empty pages comes first, once, and names them', 
 
 test('with nothing missing the installed ones come first, adding a source folded away', async () => {
   const s = await draw([card('one', '甲卡'), { ...card('two', '乙卡'), reason: '「添加 Agent」现在用的是插件「甲」的' }], []);
-  assert.match(s.html(), /停用插件不会关闭对应程序。[\s\S]*甲卡[\s\S]*乙卡[\s\S]*现在用的是插件「甲」的[\s\S]*可以安装[\s\S]*data-plugin-pick[\s\S]*暂无可安装的插件[\s\S]*高级选项[\s\S]*添加来源/);
+  assert.match(s.html(), /停用插件不会关闭对应程序。[\s\S]*甲卡[\s\S]*乙卡[\s\S]*现在用的是插件「甲」的[\s\S]*可安装[\s\S]*data-plugin-pick[\s\S]*暂无可安装的插件[\s\S]*高级选项[\s\S]*添加来源/);
   assert.doesNotMatch(s.html(), /plugin-advanced" open/);
   assert.match(s.html(), /<time>v1\.0\.0<\/time>/);
   assert.doesNotMatch(s.html(), /外部插件/);
@@ -49,7 +49,7 @@ test('with nothing missing the installed ones come first, adding a source folded
 
 test('nothing installed at all: only what can be installed, no card', async () => {
   const s = await draw([], [{ id: 'm1', name: '某某管家', description: '', planned: true, fills: ['one'], pages: ['第一页'] }]);
-  assert.match(s.html(), /可以安装[\s\S]*某某管家/);
+  assert.match(s.html(), /可安装[\s\S]*某某管家/);
   assert.doesNotMatch(s.html(), /停用插件不会关闭对应程序。/);
 });
 

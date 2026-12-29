@@ -9,7 +9,7 @@ window.Console = (function () {
     // 语法错误带 filename，脚本文件取不到时只有出事的那个标签。
     const source = event.filename || (event.target && event.target.src) || '';
     const match = /\/plugins\/([a-z0-9][a-z0-9.-]*)\//.exec(source);
-    if (match && !errors[match[1]]) errors[match[1]] = event.message || '脚本没加载成功';
+    if (match && !errors[match[1]]) errors[match[1]] = event.message || '脚本加载失败';
   }, true);
   return {
     factories: factories,

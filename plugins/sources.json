@@ -18,15 +18,15 @@
        "needs": [
          "Windows 10 或 11",
          "Node.js 24.2 以上",
-         "PowerShell 7（启动 Claude 用）",
-         "Python 3.11 以上（后台派活用）",
+         "PowerShell 7（用于启动 Claude）",
+         "Python 3.11 以上（用于后台派活）",
          "原版 Herdr",
-         "Claude Code、Codex、Kimi Code、Antigravity 命令行（agy）、Pi 至少一种，已装好并登录"
+         "已安装并登录 Claude Code、Codex、Kimi Code、Antigravity CLI（agy）或 Pi 至少一种"
        ],
        "steps": [
-         {"text": "点上面的「从文件安装」，选 Herdwarden 的安装包。额度、工作台、派活三页跟着装上"},
-         {"text": "照装完后插件管理页上写的「下一步」运行安装向导：登记账号，把派活工具接到每家 AI，开后台派活。向导先只说会改什么，确认了才改"},
-         {"text": "在 Herdr 里新开一个窗口启动 AI，把下面这句发给它，能列出账号就是接好了",
+         {"text": "点击「从文件安装」，选择 Herdwarden 安装包（同时添加额度、工作台、派活页面）"},
+         {"text": "按安装完成后的「下一步」提示运行安装向导：登记账号、接入派活工具并启用后台派活（预览确认后执行）"},
+         {"text": "在 Herdr 新开窗口启动 AI 并发送以下指令，能列出账号即接入成功",
           "commands": ["用 agent_control 的 options 看看能派谁"]}
        ]
      }},
@@ -48,8 +48,8 @@
          "雷电模拟器 9 或 MuMu 模拟器 12"
        ],
        "steps": [
-         {"text": "点上面的「从文件安装」，选 EmuWarden 的安装包。装完自动启动，托盘里出现它的图标，模拟器页跟着装上"},
-         {"text": "照装完后插件管理页上写的「下一步」，把它接到你用的 AI 上，AI 才会用它操作模拟器"}
+         {"text": "点击「从文件安装」，选择 EmuWarden 安装包（安装后自动启动并显示托盘图标，同时添加模拟器页面）"},
+         {"text": "按安装完成后的「下一步」提示将其接入所用 AI，以便 AI 操作模拟器"}
        ]
      }}
   ]

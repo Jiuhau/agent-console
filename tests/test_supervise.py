@@ -74,7 +74,7 @@ class Watching(World):
         self.step()
         self.reg.started["demo"] = process
         self.assertEqual(self.starts, [("demo", "自动启动（第 1 次）")])
-        self.assertIn("最多等 30 秒", self.words())
+        self.assertIn("最多等待 30 秒", self.words())
         self.step(seconds=3)
         self.healthy["demo"] = True
         self.step(seconds=1)
@@ -90,7 +90,7 @@ class Watching(World):
         self.assertEqual(self.watcher._watch("demo").failures, 0)
         self.step(seconds=1)
         self.assertEqual(self.watcher._watch("demo").failures, 1)
-        self.assertIn("没起来：等了 30 秒，健康检查还没通过（没启动（连不上它的本机端口））", self.log())
+        self.assertIn("没起来：等待 30 秒后健康检查仍未通过（没启动（连不上它的本机端口））", self.log())
 
     def test_the_check_is_asked_well_within_the_180_seconds_after_which_some_leave(self):
         self.assertLess(panel_config.Config().pluginCheckSeconds, 180)
@@ -111,7 +111,7 @@ class Watching(World):
         self.step()
         self.healthy["demo"] = False
         self.step()
-        self.assertIn("20 秒左右还没恢复", self.words())
+        self.assertIn("约 20 秒后仍未恢复", self.words())
         self.run_for(SETTLE_SECONDS - 1)
         self.assertEqual(self.starts, [])  # an installer may be at work, or it was one slow answer
         self.step(seconds=1)
@@ -131,14 +131,14 @@ class Watching(World):
         self.assertEqual((len(self.starts), pauses), (4, [20, 40, 60]))
         self.assertEqual([p.id for p, _ in self.watcher.given_up()], ["demo"])
         self.assertEqual(len(self.changes), 1)
-        self.assertIn("连着 4 次没起来，中控台不再自动试", self.words())
+        self.assertIn("连续 4 次启动失败，已停止自动重试", self.words())
         self.assertIn("连着 4 次没起来，不再自动试", self.log())
 
     def test_the_words_while_trying_again(self):
         self.supervise()
         self.step()
         self.run_for(START_SECONDS)
-        self.assertRegex(self.words(), r"正在自动重试：已经试了 1 次，\d\d:\d\d:\d\d 再试；连着 5 次起不来就停下，在待处理里提醒你。上次没起来的原因：等了 30 秒")
+        self.assertRegex(self.words(), r"正在自动重试（已失败 1 次，将于 \d\d:\d\d:\d\d 重试；连续 5 次失败后将停止并在待处理提醒）。上次失败原因：等待 30 秒")
 
     def give_up(self):
         self.supervise(times=1)
@@ -201,7 +201,7 @@ class Watching(World):
         self.reg.started["demo"] = SimpleNamespace(poll=lambda: None)
         self.run_for(300)
         self.assertEqual((len(self.starts), len(self.watcher.given_up())), (1, 1))
-        self.assertIn("还在跑，但接口一直不应答", self.words())
+        self.assertIn("仍在运行但无响应", self.words())
         ended = []
         self.reg.end = lambda ident: ended.append(ident) or self.reg.started.clear()
         self.watcher.start_now("demo")  # only the user's own press replaces it
@@ -225,7 +225,7 @@ class Watching(World):
             if self.watcher._watch("demo").phase == "up" and self.now - self.watcher._watch("demo").up_since > 5:
                 self.healthy["demo"] = False
         self.assertEqual((len(self.starts), len(self.watcher.given_up())), (3, 1))
-        self.assertIn("起来后不到 60 秒又停了", self.watcher.given_up()[0][1])
+        self.assertIn("启动后 60 秒内退出", self.watcher.given_up()[0][1])
 
     def alive(self):
         """Each start leaves a program behind that runs until told otherwise."""
@@ -265,7 +265,7 @@ class Watching(World):
         self.reg.started["demo"].code = 1
         self.step(seconds=5)
         self.assertEqual(self.watcher._watch("demo").failures, 1)
-        self.assertIn("起来后不到 60 秒又停了", self.log())
+        self.assertIn("启动后 60 秒内退出", self.log())
 
     def test_one_that_hangs_and_then_ends_counts_once(self):
         self.supervise()
@@ -275,7 +275,7 @@ class Watching(World):
         self.healthy["demo"] = False
         self.run_for(SETTLE_SECONDS + 2)
         self.assertEqual(self.watcher._watch("demo").failures, 1)
-        self.assertIn("还在跑，但接口一直不应答", self.words())
+        self.assertIn("仍在运行但无响应", self.words())
         self.reg.started["demo"].code = 1
         self.run_for(5)
         self.assertEqual((self.watcher._watch("demo").failures, len(self.starts)), (1, 1))
@@ -316,11 +316,11 @@ class Watching(World):
         self.supervise()
         self.run_for(100, "other")
         self.assertEqual(self.starts, [])
-        self.assertIn("没有设成自动启动", self.words("other"))
+        self.assertIn("未启用自动启动", self.words("other"))
         self.watcher.start_now("other")
         self.run_for(200, "other")
         self.assertEqual((self.starts, self.watcher.given_up()), ([("other", "手动启动")], []))
-        self.assertIn("没启动成。上次没起来的原因：等了 30 秒", self.words("other"))
+        self.assertIn("启动失败。上次失败原因：等待 30 秒", self.words("other"))
 
     def test_disabled_is_left_alone(self):
         self.supervise()
@@ -380,8 +380,8 @@ class ChangingFiles(World):
         installer.busy = {"id": "demo", "name": "示例", "action": "update", "stage": "停掉旧版"}
         self.run_for(300)
         self.assertEqual(self.starts, [])
-        self.assertIn("中控台正在更新它。弄完会自动启动它", self.words())
-        with self.assertRaisesRegex(ValueError, "中控台正在更新它，弄完再试"):
+        self.assertIn("正在更新此插件，完成后将自动启动。", self.words())
+        with self.assertRaisesRegex(ValueError, "正在更新此插件，完成后重试"):
             self.watcher.start_now("demo")
         installer.busy = {**installer.busy, "id": "another"}
         self.step(seconds=1)
@@ -395,7 +395,7 @@ class ChangingFiles(World):
         (self.plugins / ".install/journal.json").write_text(json.dumps({"id": "demo", "action": "update", "phase": "stopping"}), encoding="utf-8")
         self.run_for(100)
         self.assertEqual(self.starts, [])
-        self.assertIn("先到插件管理页点「恢复」", self.words())
+        self.assertIn("请先到插件管理页点击「恢复」", self.words())
 
     def test_install_actions_wait_for_a_start_that_is_being_given(self):
         self.supervise()
@@ -445,7 +445,7 @@ class ChangingFiles(World):
         with self.assertRaises(ValueError):
             self.watcher.start_now("demo")
         self.watcher.held = lambda ident: ""
-        self.assertIn("连着 1 次没起来，中控台不再自动试。上次没起来的原因", self.words())
+        self.assertIn("连续 1 次启动失败，已停止自动重试。上次失败原因", self.words())
 
     def test_not_while_an_outside_installer_left_its_note_and_at_once_when_it_is_gone(self):
         clock = lambda: time.time() + self.now - 1000 + SETTLE_SECONDS + 1  # real files, so a real clock
@@ -459,7 +459,7 @@ class ChangingFiles(World):
         self.healthy["demo"] = False
         self.run_for(60)
         self.assertEqual(self.starts, [])
-        self.assertIn("安装程序正在换它的文件。弄完会自动启动它", self.words())
+        self.assertIn("安装程序正在换它的文件，完成后将自动启动。", self.words())
         self.assertTrue(self.watcher.expects("demo"))
         with self.assertRaisesRegex(ValueError, "正在换它的文件"):
             self.watcher.start_now("demo")
@@ -494,7 +494,7 @@ class ChangingFiles(World):
         self.assertTrue(self.watcher.expects("demo"))  # an installer may be putting the new one there
         self.run_for(60)
         self.assertEqual((self.starts, self.watcher.expects("demo"), self.watcher.given_up()), ([], False, []))
-        self.assertIn("文件夹不在了", self.words())
+        self.assertIn("插件目录不存在", self.words())
 
     def test_another_manifest_is_read_and_tried_afresh(self):
         self.supervise(times=1)
@@ -556,8 +556,8 @@ class Log(World):
         self.watcher = Supervisor(self.reg, clock=lambda: self.now, wall=lambda: 1e10 + self.now)
         self.step()
         self.assertIn("自动启动（第 1 次）没做成", self.log())
-        self.assertIn("没起来：找不到它要运行的程序 no-such-program-here", self.log())
-        with self.assertRaisesRegex(ValueError, "找不到它要运行的程序"):
+        self.assertIn("没起来：找不到可执行程序 no-such-program-here", self.log())
+        with self.assertRaisesRegex(ValueError, "找不到可执行程序"):
             self.watcher.start_now("demo")
         self.assertIn("手动启动没做成", self.log())
 
@@ -642,15 +642,15 @@ class Bell(World):
             fake._read_alerts({})
             answer = fake._api_pending()
             self.assertEqual((fake.count, fake._alert_dots(), fake.sent), (1, dots, []))
-        self.assertIn("正在重新启动，先显示它上一次报的", answer["message"])
+        self.assertIn("接口正在重启，暂显示上次结果", answer["message"])
 
         self.run_for(60)
         fake._read_alerts({})
         answer = fake._api_pending()
         self.assertEqual((fake.count, fake._alert_dots()), (1, {}))
         item, = answer["items"]
-        self.assertEqual((item["title"], item["plugin"]), ("「示例」的接口没在跑，中控台不再自动试了", "demo"))
-        self.assertIn("健康检查还没通过", item["text"])
+        self.assertEqual((item["title"], item["plugin"]), ("「示例」接口未运行，已停止自动重试", "demo"))
+        self.assertIn("健康检查仍未通过", item["text"])
         self.assertTrue(item["log"].endswith("demo.log"))
 
         self.healthy["demo"] = True
@@ -665,7 +665,7 @@ class Bell(World):
         fake = self.console()
         self.watcher._watch("demo").often = 6
         first, own = fake._api_pending()["items"]
-        self.assertEqual((first["title"], own["title"]), ("「示例」的接口老是停，30 分钟里拉起了 6 次", "等你"))
+        self.assertEqual((first["title"], own["title"]), ("「示例」接口在 30 分钟内重启 6 次", "等你"))
         self.assertIn("demo.log", first["text"])
 
     def test_a_question_that_fails_because_it_just_stopped_keeps_the_dots(self):
@@ -730,7 +730,7 @@ class WrongFiles(World):
             settings = Settings(self.home)
         settings.set_theme("dark")
         self.assertEqual((path.read_text(encoding="utf-8"), list(self.home.glob("settings.json.bad-*"))), ('{"theme": "light"}', []))
-        self.assertIn("读不到它", settings.broken()[0])
+        self.assertIn("无法读取", settings.broken()[0])
 
     def test_settings_that_cannot_be_moved_are_left_alone(self):
         (self.home / "settings.json").write_text("[1]", encoding="utf-8")
@@ -738,7 +738,7 @@ class WrongFiles(World):
             settings = Settings(self.home)
             settings.set_theme("light")
         self.assertEqual((settings.theme(), (self.home / "settings.json").read_text()), ("light", "[1]"))
-        self.assertEqual(settings.broken(), ("最外层要是一对花括号", ""))
+        self.assertEqual(settings.broken(), ("根节点必须是 JSON 对象", ""))
 
     def test_a_missing_settings_file_is_no_problem(self):
         settings = Settings(self.home)
@@ -752,7 +752,7 @@ class WrongFiles(World):
         self.supervise()
         fake = Bell.console(self)
         fake.config = config
-        self.assertIn("config.json 用不了", fake._api_pending()["items"][0]["title"])
+        self.assertIn("config.json 无效", fake._api_pending()["items"][0]["title"])
         self.assertEqual((self.home / "config.json").read_text(encoding="utf-8"), '{"schedulerCli": "a\\x"}')
 
     def test_numbers_in_config(self):

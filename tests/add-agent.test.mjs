@@ -54,7 +54,7 @@ test('add agent shows the hint its provider declared, or a general one', async (
 test('a plugin asks its own question, and what it adds goes along', async () => {
   const s = await asking((add) => add.ask({ title: '定时间 · 甲', label: '什么时候', example: '晚上', hint: '说明', now: '白天', preferred: 'a1', draft: 'a1', body: { about: 'x' } }), one);
   assert.equal(s.dialogs[0].title, '定时间 · 甲');
-  assert.match(s.dialogs[0].html, /现在[\s\S]*白天[\s\S]*什么时候[\s\S]*比如：晚上[\s\S]*说明/);
+  assert.match(s.dialogs[0].html, /现在[\s\S]*白天[\s\S]*什么时候[\s\S]*例如：晚上[\s\S]*说明/);
   await s.dialogs[0].submit.run();
   assert.deepEqual(s.plain(s.posts), [['/api/agents/open', { about: 'x', account: 'a1', text: '晚上再跑' }]]);
 });

@@ -96,10 +96,10 @@ test('a plugin that throws is reported on its own page and the others keep worki
   assert.deepEqual(log, ['good:state', 'good:enter']);
   assert.equal(s.elements.pageTitle.textContent, 'good页');
   assert.equal(s.elements.topbarActions.innerHTML, 'good ');
-  assert.match(s.elements['view-boom'].innerHTML, /「boom插件」出错了：炸了/);
-  assert.match(s.elements['view-bad'].innerHTML, /「bad插件」出错了/);
-  assert.match(s.elements['view-silent'].innerHTML, /页面脚本没有登记/);
-  assert.match(s.elements['view-good'].innerHTML, /「extra插件」出错了/);
+  assert.match(s.elements['view-boom'].innerHTML, /「boom插件」运行出错：炸了/);
+  assert.match(s.elements['view-bad'].innerHTML, /「bad插件」运行出错/);
+  assert.match(s.elements['view-silent'].innerHTML, /页面脚本未注册/);
+  assert.match(s.elements['view-good'].innerHTML, /「extra插件」运行出错/);
   assert.match(s.elements.navList.innerHTML, /data-nav="good"[\s\S]*data-nav="bad"/);
 });
 
@@ -116,9 +116,9 @@ test('installed but stopped or incompatible: the reason, a start button, nothing
   { good: simple([], 'good'), off: () => assert.fail('a stopped plugin must not run'), old: () => assert.fail('never loaded') });
   s.c.switchPage('off', false);
   const off = s.elements['state-off'];
-  assert.match(off.innerHTML, /「off插件」的接口没在跑[\s\S]*判断依据：没启动（连不上它的本机端口[\s\S]*data-plugin-run/);
+  assert.match(off.innerHTML, /「off插件」接口未运行[\s\S]*判断依据：没启动（连不上它的本机端口[\s\S]*data-plugin-run/);
   assert.equal(off.classList.contains('active'), true);
-  assert.equal(s.elements.pagePillText.textContent, '没启动');
+  assert.equal(s.elements.pagePillText.textContent, '未启动');
   off.listeners.click[0]({ target: { closest: () => ({}) } });
   assert.deepEqual(s.posts.at(-1), ['/api/plugins/start', '{"id":"off"}']);
   s.c.switchPage('old', false);
@@ -138,9 +138,9 @@ test('the page of a manager that is not installed names it and opens its install
     { visible: false, steps: [], managers: [manager()] });
   s.c.switchPage('gone', false);
   const pane = s.elements['state-gone'];
-  assert.match(pane.innerHTML, /还没装某某管家[\s\S]*装上后，这里会显示某某。[\s\S]*data-plugin-get[^>]*>安装某某管家</);
+  assert.match(pane.innerHTML, /未安装某某管家[\s\S]*装上后，这里会显示某某。[\s\S]*data-plugin-get[^>]*>安装某某管家</);
   assert.doesNotMatch(pane.innerHTML, /data-plugin-run/);
-  assert.equal(s.elements.pagePillText.textContent, '没装');
+  assert.equal(s.elements.pagePillText.textContent, '未安装');
   assert.equal(s.elements.pagePill.className, 'page-pill');
   press(pane, '[data-plugin-get]');
   assert.equal(s.elements.modalTitle.textContent, '安装说明 · 某某管家');
@@ -177,9 +177,9 @@ test('the guide is the first screen and the first entry, with the steps the list
   assert.match(s.elements.navList.innerHTML, /^<button type="button" class="nav-item" data-nav="guide">[\s\S]*开始使用[\s\S]*data-nav="good"/);
   assert.equal(s.elements.pageTitle.textContent, '开始使用');
   const html = s.elements['view-guide'].innerHTML;
-  assert.match(html, /还差几步就能用/);
+  assert.match(html, /完成以下步骤/);
   assert.match(html, /<strong>安装 Abc 管家<\/strong>：m1 能做的事[\s\S]*未完成[\s\S]*data-guide-install="m1"/);
-  assert.match(html, /<strong>登录 AI 账号<\/strong>：至少登录一个[\s\S]*等第 1 步/);
+  assert.match(html, /<strong>登录 AI 账号<\/strong>：至少登录一个[\s\S]*等待第 1 步/);
   assert.match(html, /<strong>安装乙管家<\/strong>（可选）：m2 能做的事[\s\S]*data-guide-install="m2"[\s\S]*data-guide-skip="m2"[\s\S]*data-guide-close/);
   assert.equal(html.match(/data-guide-skip/g).length, 1);
 });
@@ -189,7 +189,7 @@ test('steps tick themselves, unknown says so, skipping and closing go to the con
     welcome([install('m1', 'done'), signIn('unknown'), install('m2', 'skipped', { optional: true })]));
   s.c.switchPage('guide', false);
   const view = s.elements['view-guide'];
-  assert.match(view.innerHTML, /guide-step done[^>]*><span class="step-num">✓[\s\S]*已完成[\s\S]*还没查到[\s\S]*已跳过/);
+  assert.match(view.innerHTML, /guide-step done[^>]*><span class="step-num">✓[\s\S]*已完成[\s\S]*状态未知[\s\S]*已跳过/);
   assert.doesNotMatch(view.innerHTML, /data-guide-skip/);
   press(view, '[data-guide-close]');
   assert.deepEqual(s.posts.at(-1), ['/api/guide', '{"action":"close"}']);
@@ -482,7 +482,7 @@ test('an older manifest is still found under the names it used to have', () => {
 test('a script that reaches into the console fails on its own page only, and says so', () => {
   const s = shell([plugin('good', 10), plugin('old', 20)], { good: quiet('good'), old: (host) => ({ pages: { old: { topbar: () => { host.els.pagePillText.textContent = 'x'; } } } }) });
   s.c.switchPage('old', false);
-  assert.match(s.elements['view-old'].innerHTML, /「old插件」出错了/);
+  assert.match(s.elements['view-old'].innerHTML, /「old插件」运行出错/);
   s.c.switchPage('good', false);
   assert.equal(s.elements.pageTitle.textContent, 'good页');
   assert.deepEqual(Object.keys(s.c.failures), ['old']);
@@ -554,7 +554,7 @@ test('the start button can be pressed again: it did not come up, stopped again, 
   const row = (extra) => { s.replies['/api/plugins'] = { plugins: [{ id: 'off', ...down(extra) }] }; };
   s.c.switchPage('off', false);
   const pane = s.elements['state-off'];
-  assert.match(pane.innerHTML, /「off插件」的接口没在跑[\s\S]*判断依据：没启动（连不上[\s\S]*刚停下。[\s\S]*启动记录：x[\s\S]*off\.log[\s\S]*data-plugin-run/);
+  assert.match(pane.innerHTML, /「off插件」接口未运行[\s\S]*判断依据：没启动（连不上[\s\S]*刚停下。[\s\S]*启动记录：x[\s\S]*off\.log[\s\S]*data-plugin-run/);
 
   row();  // 没起来，原因和说明一个字没变
   const painted = pane.innerHTML;
@@ -657,9 +657,9 @@ test('nothing installed at all: the pages of the listed managers in order, the g
   s.c.renderSidebar();
   assert.deepEqual(s.elements.navList.innerHTML.match(/data-nav="[^"]+"/g), ['data-nav="guide"', 'data-nav="one"', 'data-nav="two"', 'data-nav="late"']);
   s.c.switchPage('late', false);
-  assert.match(s.elements['state-late'].innerHTML, /还没装乙管家[\s\S]*会显示乙。[\s\S]*安装乙管家/);
+  assert.match(s.elements['state-late'].innerHTML, /未安装乙管家[\s\S]*会显示乙。[\s\S]*安装乙管家/);
   s.c.switchPage('one', false);
-  assert.match(s.elements['state-one'].innerHTML, /还没装 Abc 管家[\s\S]*会显示甲。/);
+  assert.match(s.elements['state-one'].innerHTML, /未安装 Abc 管家[\s\S]*会显示甲。/);
   assert.equal(s.elements.pageTitle.textContent, 'one页');
 });
 

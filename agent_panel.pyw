@@ -437,7 +437,7 @@ class Panel:
                     # It is being started again: what it said last still waits for the user, so nothing jumps to zero.
                     if kept := self.todo_last.get(plugin.id):
                         items += kept
-                        notes.append(f"「{plugin.name}」的接口正在重新启动，先显示它上一次报的")
+                        notes.append(f"「{plugin.name}」接口正在重启，暂显示上次结果")
                 else:
                     self.todo_last.pop(plugin.id, None)
                 continue
@@ -449,7 +449,7 @@ class Panel:
                 problems.append(str(err))
                 found = self.todo_last.get(plugin.id, [])
             except Exception:
-                problems.append(f"「{plugin.name}」的待处理读不出来")
+                problems.append(f"无法读取「{plugin.name}」的待处理事项")
                 found = self.todo_last.get(plugin.id, [])
             items += found
         message = "；".join(problems + notes)
@@ -463,17 +463,16 @@ class Panel:
         items = []
         if broken := self.settings.broken():
             why, backup = broken
-            text = "现在插件目录、停用的插件、窗口位置这些都是默认值。"
+            text = "插件目录、停用列表、窗口位置等当前使用默认值。"
             items.append({"id": "console:settings", "kind": "settings", "source": "console",
-                          "title": f"设置文件 {self.settings.path.name} 用不了（{why}）" if why else f"设置文件 {self.settings.path.name} 用不了",
-                          "text": (f"原来的内容没丢，改名放在 {self.settings.path.with_name(backup)}。{text}"
-                                   f"要用回原来的设置：退出中控台，改好那个文件，改回原名 {self.settings.path.name}，再打开。") if backup else
-                                  f"文件还在原处 {self.settings.path}，这次打开后改的设置不会存进去，免得盖掉它。{text}改好它再重开中控台。"})
+                          "title": f"设置文件 {self.settings.path.name} 无效（{why}）" if why else f"设置文件 {self.settings.path.name} 无效",
+                          "text": (f"原文件已改名保留于 {self.settings.path.with_name(backup)}。{text}"
+                                   f"如需恢复：退出中控台，修复后改回原名 {self.settings.path.name}，再重新打开。") if backup else
+                                  f"文件位于 {self.settings.path}，本次修改不会保存以防覆盖。{text}修复后重启中控台。"})
         if self.config.problem:
             items.append({"id": "console:config", "kind": "plugin", "label": "配置文件", "source": "console",
-                          "title": f"配置文件 {panel_config.CONFIG_FILE} 用不了（{self.config.problem}）",
-                          "text": f"中控台现在按默认设置运行。文件在 {self.data_root / panel_config.CONFIG_FILE}，"
-                                  "中控台没有动它；改好以后重开中控台。"})
+                          "title": f"配置文件 {panel_config.CONFIG_FILE} 无效（{self.config.problem}）",
+                          "text": f"当前按默认配置运行。未改动 {self.data_root / panel_config.CONFIG_FILE}，修复后重启中控台。"})
         return items
 
     def _api_settings_seen(self, _payload):
@@ -485,13 +484,13 @@ class Panel:
         """What the console itself needs the user for."""
         return self._file_problems() + [
             {"id": f"console:down:{plugin.id}", "kind": "down", "source": "console", "plugin": plugin.id,
-             "title": f"「{plugin.name}」的接口没在跑，中控台不再自动试了",
+             "title": f"「{plugin.name}」接口未运行，已停止自动重试",
              "text": f"{why}。" if why else "", "log": str(log_path(plugin))}
             for plugin, why in self.supervisor.given_up()] + [
-            {"id": f"console:often:{plugin.id}", "kind": "plugin", "source": "console", "label": "接口老是停",
-             "title": f"「{plugin.name}」的接口老是停，{self.supervisor.often_minutes} 分钟里拉起了 {count} 次",
-             "text": f"中控台会照常接着拉起它；连着 {self.supervisor.often_minutes} 分钟不用再拉，这条自己消失。"
-                     f"为什么停看启动记录：{log_path(plugin)}"}
+            {"id": f"console:often:{plugin.id}", "kind": "plugin", "source": "console", "label": "接口频繁重启",
+             "title": f"「{plugin.name}」接口在 {self.supervisor.often_minutes} 分钟内重启 {count} 次",
+             "text": f"中控台将继续自动拉起；连续 {self.supervisor.often_minutes} 分钟无异常后此提醒自动消失。"
+                     f"启动记录：{log_path(plugin)}"}
             for plugin, count in self.supervisor.keeps_stopping()]
 
     def _supervised(self):
@@ -515,7 +514,7 @@ class Panel:
     def _api_plugins_enable(self, payload):
         ident, enabled = payload.get("id"), payload.get("enabled")
         if not isinstance(enabled, bool) or not self.plugins.can_toggle(ident):
-            raise ValueError("不能启停这个插件")
+            raise ValueError("无法启停此插件")
         with self._lock:
             self.plugins.disabled = self.settings.set_plugin_enabled(ident, enabled)
         self._api_plugins_scan()
@@ -527,7 +526,7 @@ class Panel:
     def _api_plugins_pick(self, _payload):
         """The page is not told where a chosen file is, so the window asks for it. Waits until the user has chosen."""
         if not self.picking.acquire(blocking=False):
-            raise ValueError("选文件的窗口已经开着了")
+            raise ValueError("文件选择窗口已打开")
         try:
             answer = queue.SimpleQueue()
             self.ui_inbox.put(("pick", answer))
@@ -541,7 +540,7 @@ class Panel:
     def _pick(self, answer):
         chosen = ""
         try:
-            chosen = filedialog.askopenfilename(parent=self.root, title="选插件安装包", filetypes=[("插件安装包", "*.zip")]) or ""
+            chosen = filedialog.askopenfilename(parent=self.root, title="选择插件安装包", filetypes=[("插件安装包", "*.zip")]) or ""
         finally:
             answer.put(str(Path(chosen)) if chosen else "")
 
@@ -557,7 +556,7 @@ class Panel:
             text = lambda key: payload.get(key) if isinstance(payload.get(key), str) else ""
             done = self.installer.carry_out(command, package=text("package"), ident=text("id"), delete_data=payload.get("deleteData") is True)
         else:
-            raise ValueError("不认识的命令")
+            raise ValueError("不支持的命令")
         if done["changed"]:
             self.server.broadcast("plugins", {"message": done["message"]})
         return done
@@ -618,10 +617,10 @@ class Panel:
         elif action == "homepage":
             url = next((m["homepage"] for m in self.installer.managers() if m["id"] == payload.get("id")), "")
             if not url:
-                raise ValueError("没有下载页")
+                raise ValueError("无下载页")
             os.startfile(url)
         else:
-            raise ValueError("不认识的操作")
+            raise ValueError("不支持的操作")
         return self._guide()
 
     # ---------- what plugins ask for without being looked at ----------
@@ -629,7 +628,7 @@ class Panel:
         """A page knows its plugin's alerts have just changed: ask now instead of at the next turn."""
         plugin = self.plugins.get(payload.get("id"))
         if not plugin or plugin.state != "ok" or plugin.alerts is None:
-            raise ValueError("这个插件没有提醒")
+            raise ValueError("该插件未提供提醒功能")
         self._ask_alerts(plugin.id)
         return {"ok": True}
 
@@ -715,7 +714,7 @@ class Panel:
                                           timeout=declared_seconds(plugin, "/agents/open") or OPEN_AGENT_SECONDS)
         if status == 200 and isinstance(value, dict) and value.get("ok") is True:
             return {"ok": True}
-        raise ValueError(field(value.get("error") if isinstance(value, dict) else "", 300) or "没开成窗口")
+        raise ValueError(field(value.get("error") if isinstance(value, dict) else "", 300) or "打开窗口失败")
 
     def tray_items(self):
         """What the tray menu shows for the plugins in use: opening one of their pages, or asking their interface."""
@@ -732,9 +731,9 @@ class Panel:
                 status, _ = self.plugins.call(ident, "POST", path, {}, timeout=120)
                 if status == 200:
                     return
-                message = f"{label}没做成（HTTP {status}）"
+                message = f"{label}失败（HTTP {status}）"
             except PluginError as err:
-                message = f"{label}没做成：{err}"
+                message = f"{label}失败：{err}"
             self.server.broadcast("toast", {"message": message})
 
         threading.Thread(target=worker, name="plugin-action", daemon=True).start()

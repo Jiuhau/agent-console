@@ -78,8 +78,8 @@ def patiently(act, *args, seconds=None):
 def in_words(err):
     """Why it broke off, for people."""
     if isinstance(err, OSError):
-        return f"{err.strerror or '文件读写不了'}（{err.filename or type(err).__name__}）"
-    return str(err) if isinstance(err, ValueError) else f"出了意外错误（{type(err).__name__}）"
+        return f"{err.strerror or '文件读写失败'}（{err.filename or type(err).__name__}）"
+    return str(err) if isinstance(err, ValueError) else f"发生意外错误（{type(err).__name__}）"
 
 
 class InstallError(ValueError):
@@ -101,7 +101,7 @@ class AlreadyThere(InstallError):
 # ---------- where a package comes from ----------
 def location(url, base=None):
     """('https', url) or ('file', path). Nothing else is ever fetched."""
-    bad = InstallError("下载地址只能是 https 网址或本机文件")
+    bad = InstallError("下载地址仅支持 HTTPS 网址或本机文件")
     if not isinstance(url, str) or not url.strip() or any(ord(c) < 32 for c in url):
         raise bad
     if re.match(r"(?i)[a-z]:[\\/]", url):
@@ -121,7 +121,7 @@ def location(url, base=None):
         elif scheme or url.startswith(("\\\\", "//")):
             raise bad
         elif base is None:
-            raise InstallError("本机文件要写完整路径，例如 D:\\安装包\\x.zip")
+            raise InstallError("本机文件需填写完整路径，例如 D:\\安装包\\x.zip")
         else:
             path = Path(base) / url
     if str(path).startswith(("\\\\", "//")) or not path.is_absolute():
@@ -132,20 +132,20 @@ def location(url, base=None):
 class _HttpsOnly(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if urlsplit(newurl).scheme.lower() != "https":
-            raise InstallError("下载地址跳转到了不是 https 的地方，已停下")
+            raise InstallError("下载地址跳转至非 HTTPS 地址，已中止")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def fetch(kind, where, target, sha256, *, context=None, proxies=None, limit=DOWNLOAD_LIMIT):
     """Copy a package to `target` and check it is whole and is the one the list names."""
     digest, total, expected = hashlib.sha256(), 0, None
-    cut = InstallError("下载中断了，什么都没装")
+    cut = InstallError("下载中断，未做任何更改")
     try:
         if kind == "file":
             try:
                 source = where.open("rb")
             except OSError:
-                raise InstallError(f"读不到安装包 {where}") from None
+                raise InstallError(f"无法读取安装包 {where}") from None
             expected = where.stat().st_size
         else:
             handlers = [_HttpsOnly()]
@@ -159,17 +159,17 @@ def fetch(kind, where, target, sha256, *, context=None, proxies=None, limit=DOWN
             except urllib.error.HTTPError as err:
                 raise InstallError(f"下载地址返回 HTTP {err.code}") from None
             except OSError:
-                raise InstallError("连不上下载地址，什么都没装") from None
+                raise InstallError("无法连接下载地址，未做任何更改") from None
             if urlsplit(source.url).scheme.lower() != "https":
                 source.close()
-                raise InstallError("下载地址跳转到了不是 https 的地方，已停下")
+                raise InstallError("下载地址跳转至非 HTTPS 地址，已中止")
             length = source.headers.get("Content-Length", "")
             expected = int(length) if length.isdigit() else None
         with source, target.open("wb") as out:
             while chunk := source.read(CHUNK):
                 total += len(chunk)
                 if total > limit:
-                    raise InstallError("安装包太大")
+                    raise InstallError("安装包超出大小限制")
                 digest.update(chunk)
                 out.write(chunk)
     except (OSError, http.client.HTTPException):
@@ -177,7 +177,7 @@ def fetch(kind, where, target, sha256, *, context=None, proxies=None, limit=DOWN
     if expected is not None and total != expected:
         raise cut
     if digest.hexdigest() != sha256:
-        raise InstallError("校验值对不上，已停下，什么都没装")
+        raise InstallError("SHA-256 校验不匹配，已中止")
 
 
 # ---------- unpacking ----------
@@ -200,12 +200,12 @@ def unpack(archive, dest):
         with zipfile.ZipFile(archive) as package:
             infos = package.infolist()
             if len(infos) > FILE_LIMIT:
-                raise InstallError("安装包里文件太多")
+                raise InstallError("安装包文件数量超出限制")
             entries = [(info, _entry_parts(info)) for info in infos]  # all checked before anything is written
             seen = [("/".join(parts).casefold(), info.is_dir()) for info, parts in entries]
             files = [name for name, is_dir in seen if not is_dir]
             if len(files) != len(set(files)):
-                raise InstallError("安装包里有重名文件")
+                raise InstallError("安装包包含重名文件")
             dest.mkdir(parents=True)
             root = dest.resolve()
             total = 0
@@ -221,18 +221,18 @@ def unpack(archive, dest):
                     while chunk := source.read(CHUNK):
                         total += len(chunk)
                         if total > UNPACKED_LIMIT:
-                            raise InstallError("安装包解开后太大")
+                            raise InstallError("安装包解压后超出大小限制")
                         out.write(chunk)
     except (zipfile.BadZipFile, zipfile.LargeZipFile, NotImplementedError, RuntimeError, EOFError):
-        raise InstallError("安装包打不开（要是一个不加密的 zip）") from None
+        raise InstallError("无法打开安装包（需为未加密的 zip 文件）") from None
     except OSError as err:
-        raise InstallError(f"安装包解不开：{err.strerror or '文件写不进去'}") from None
+        raise InstallError(f"解压失败：{err.strerror or '无法写入文件'}") from None
     if (root / MANIFEST).is_file():
         return root
     inner = [p for p in root.iterdir()]
     if len(inner) == 1 and inner[0].is_dir() and (inner[0] / MANIFEST).is_file():
         return inner[0]
-    raise InstallError(f"安装包里没有 {MANIFEST}")
+    raise InstallError(f"安装包缺少 {MANIFEST}")
 
 
 def read_package(path):
@@ -244,22 +244,22 @@ def read_package(path):
             inner = f"{next(iter(tops))}/{MANIFEST}" if len(tops) == 1 else ""
             name = MANIFEST if MANIFEST in names else inner if inner in names else ""
             if not name:
-                raise InstallError(f"{Path(path).name} 不是插件安装包（里面没有 {MANIFEST}）")
+                raise InstallError(f"{Path(path).name} 不是有效的插件安装包（缺少 {MANIFEST}）")
             with package.open(name) as source:
                 raw = source.read(MANIFEST_LIMIT + 1)
     except (zipfile.BadZipFile, zipfile.LargeZipFile, NotImplementedError, RuntimeError, EOFError):
-        raise InstallError("安装包打不开（要是一个不加密的 zip）") from None
+        raise InstallError("无法打开安装包（需为未加密的 zip 文件）") from None
     except OSError as err:
-        raise InstallError(f"读不到安装包 {path}（{err.strerror or '文件不在'}）") from None
+        raise InstallError(f"无法读取安装包 {path}（{err.strerror or '文件不存在'}）") from None
     try:
         data = json.loads(raw.decode("utf-8-sig")) if len(raw) <= MANIFEST_LIMIT else None
     except ValueError:
         data = None
     if not isinstance(data, dict):
-        raise InstallError(f"安装包里的 {MANIFEST} 读不懂")
+        raise InstallError(f"无法解析安装包中的 {MANIFEST}")
     ident, name, version = (data.get(key) for key in ("id", "name", "version"))
     if not (isinstance(ident, str) and ID_RE.fullmatch(ident) and all(isinstance(v, str) and 0 < len(v.strip()) <= 40 for v in (name, version))):
-        raise InstallError(f"安装包里的 {MANIFEST} 没写对 id、name、version")
+        raise InstallError(f"安装包中的 {MANIFEST} 中 id、name、version 缺失或格式错误")
     return ident, name, version
 
 
@@ -371,7 +371,7 @@ def move(source, target):
             return
         except PermissionError:
             if attempt == 19:
-                raise InstallError("它的文件还被占用（程序没关，或有窗口开着那个文件夹），关掉再试") from None
+                raise InstallError("文件被占用（请关闭相关程序或目录窗口后重试）") from None
             time.sleep(0.25)
 
 
@@ -499,11 +499,11 @@ class Installer:
         except FileNotFoundError:
             return {}
         except OSError as err:
-            raise InstallError(f"安装记录读不出来：{in_words(err)}。多半是别的程序正开着它，过一会儿再试") from None
+            raise InstallError(f"无法读取安装记录：{in_words(err)}。可能被其他程序占用，请稍后重试。") from None
         except (ValueError, KeyError, TypeError):
             plugins = None
         if not isinstance(plugins, dict):
-            raise InstallError(f"安装记录 {file} 坏了，不知道哪些插件是中控台装的，先不动。把它改个名再来，那些插件会当成手工放进去的")
+            raise InstallError(f"安装记录 {file} 已损坏，暂不操作。重命名该文件后重试，原有插件将按手动安装处理。")
         return plugins
 
     def _record(self, ident, record):
@@ -528,7 +528,7 @@ class Installer:
     def _source_file(self, path):
         value = read_json(path, None)
         if value is None:
-            return [], [f"安装来源清单 {path.name} 读不出来"] if path.exists() else []
+            return [], [f"无法读取来源清单 {path.name}"] if path.exists() else []
         items = value.get("items") if isinstance(value, dict) else None
         if not isinstance(items, list):
             return [], [f"安装来源清单 {path.name} 要写成 {{\"items\": [...]}}"]
@@ -608,7 +608,7 @@ class Installer:
         if not ID_RE.fullmatch(item["id"]):
             raise InstallError("标识只能用小写字母、数字和 -")
         if not SHA_RE.fullmatch(item["sha256"]):
-            raise InstallError("校验值要填安装包的 SHA-256（64 位十六进制）")
+            raise InstallError("校验值需为 64 位十六进制 SHA-256")
         kind, where = location(item["url"], base)
         item["kind"], item["where"] = kind, str(where)
         return {**item, **Installer._manager(raw)}
@@ -639,7 +639,7 @@ class Installer:
             raise InstallError(wrong[0] + "，先改好它")
         kept = [r for r in raws if not (isinstance(r, dict) and r.get("id") == item["id"])]
         if len(kept) >= SOURCE_LIMIT:
-            raise InstallError("来源太多了")
+            raise InstallError("自定义来源数量已达上限")
         write_json(self.user_sources, {"items": [*kept, {key: item[key] for key in FIELDS}]})
         return {"ok": True}
 
@@ -647,7 +647,7 @@ class Installer:
         raws, wrong = self._source_file(self.user_sources)
         kept = [r for r in raws if not (isinstance(r, dict) and r.get("id") == ident)]
         if wrong or len(kept) == len(raws):
-            raise InstallError("只能移除自己加的来源")
+            raise InstallError("只能移除自定义来源")
         write_json(self.user_sources, {"items": kept})
         return {"ok": True}
 
@@ -685,7 +685,7 @@ class Installer:
 
     def overview(self):
         if not self.folder:
-            return {"available": [], "managed": {}, "problems": ["设置里没有外部插件目录，装不了插件"], "busy": None,
+            return {"available": [], "managed": {}, "problems": ["未配置外部插件目录，无法安装插件"], "busy": None,
                     "last": self.last, "unfinished": ""}
         items, problems = self.sources()
         try:
@@ -719,7 +719,7 @@ class Installer:
                               "own": item["own"], "installed": bool(here), "fills": [] if here else fills, "pages": pages})
         journal, unfinished = self._journal(), ""
         if journal is not None and not self.busy:
-            unfinished = f"上次给「{journal.get('name') or journal.get('id') or '某个插件'}」做的{ACTIONS.get(journal.get('action'), '安装')}没做完"
+            unfinished = f"上次{ACTIONS.get(journal.get('action'), '安装')}「{journal.get('name') or journal.get('id') or '插件'}」未完成"
         # What fills an empty page comes first, in the order of those pages.
         available.sort(key=lambda a: (self._first(items[a["id"]]) if a["fills"] else 1 << 30, a["id"]))
         return {"available": available, "managed": managed, "problems": problems,
@@ -730,12 +730,12 @@ class Installer:
         """A package file the user chose, as an entry of the list would describe it."""
         path = Path(path) if isinstance(path, str) and path.strip() else None
         if not path or not path.is_absolute() or str(path).startswith(("\\\\", "//")):
-            raise InstallError("安装包要是这台电脑上的文件，写完整路径")
+            raise InstallError("请选择本机安装包并填写完整路径")
         ident, name, version = read_package(path)
         try:
             digest = file_hash(path)
         except OSError:
-            raise InstallError(f"读不到安装包 {path}") from None
+            raise InstallError(f"无法读取安装包 {path}") from None
         return {"id": ident, "name": name.strip(), "version": version, "url": str(path), "sha256": digest, "kind": "file", "where": str(path),
                 "picked": True}
 
@@ -763,9 +763,9 @@ class Installer:
             return "install"
         if item["version"] == record["version"]:
             if item["sha256"] != record["sha256"]:
-                raise InstallError(f"装着的也是 {item['version']}，内容却和这个包不一样。出包的人要换一个版本号，不然分不出哪个新")
+                raise InstallError(f"已安装版本同为 {item['version']}，但内容与当前安装包不一致，请联系发布方更换版本号。")
             if not self.damaged(ident, record):
-                raise AlreadyThere(f"「{item['name']}」{item['version']} 已经装着，没有动它")
+                raise AlreadyThere(f"「{item['name']}」{item['version']} 已安装，未做更改")
         return "update"
 
     def _by_hand(self, ident):
@@ -776,20 +776,20 @@ class Installer:
         """Refuse to install over what somebody else put there, and say what to do about it."""
         target, other = self.folder / ident, self._by_hand(ident)
         if other:
-            how = (f"先移除它：在插件管理页点它的「卸载」，或运行 {command_text('plugin', 'remove', ident)} ；移除后再选一次这个包。"
-                   if other.manage.get("uninstall") else "它没带卸载命令：先关掉它的程序，把这个文件夹挪走，再选一次这个包。")
-            raise InstallError(f"「{other.name}」（{ident}）已经在 {other.folder}，是手工放进去的，中控台不覆盖它。{how}")
+            how = (f"请先在插件管理页点击「卸载」，或运行 {command_text('plugin', 'remove', ident)}，再重新选择此包。"
+                   if other.manage.get("uninstall") else "该插件未提供卸载命令，请先关闭相关程序并移走目录后重试。")
+            raise InstallError(f"「{other.name}」（{ident}）已手动安装在 {other.folder}，不会覆盖。{how}")
         if (target / MANIFEST).is_file():
-            raise InstallError(f"「{ident}」已经装着了")
+            raise InstallError(f"「{ident}」已安装")
         if os.path.lexists(target) and not vacant(target):
-            raise InstallError(f"{target} 里已经有别的东西，中控台不覆盖它。把它挪走再装。")
+            raise InstallError(f"{target} 目录非空，不会覆盖。请移走已有内容后重试。")
 
     def _prepare(self, ident, action, package=None):
         """Check the action makes sense now. Returns what the confirmation is bound to."""
         if not self.folder:
-            raise InstallError("设置里没有外部插件目录，装不了插件")
+            raise InstallError("未配置外部插件目录，无法安装插件")
         if action not in ACTIONS or not isinstance(ident, str) or not ID_RE.fullmatch(ident):
-            raise InstallError("不认识的操作")
+            raise InstallError("不支持的操作")
         record = self._records().get(ident)
         target = self.folder / ident
         item = self.sources()[0].get(ident)
@@ -797,21 +797,21 @@ class Installer:
             item = None
         if package:
             if package["id"] != ident or self._action_for(package) != action:
-                raise InstallError("情况变了，重新选一次安装包")
+                raise InstallError("状态已变化，请重新选择安装包")
             item = package
         if action == "install":
             if not item:
-                raise InstallError("安装来源清单里没有它")
+                raise InstallError("来源清单中未找到该插件")
             self._make_way(ident)
         elif action == "update":
             if not record or not (target / MANIFEST).is_file():
-                raise InstallError("只能更新中控台装的插件")
+                raise InstallError("仅支持更新由中控台安装的插件")
             if not item or not package and not newer(item["version"], record["version"]):
-                raise InstallError("没有更新的版本")
+                raise InstallError("当前已是最新版本")
         else:
             plugin = self._external(ident) or self._by_hand(ident)
             if not plugin or not (record or plugin.manage.get("uninstall")):
-                raise InstallError("这个插件不是中控台装的，它也没有提供卸载命令")
+                raise InstallError("该插件非中控台安装，且未提供卸载命令")
             item = None
         bound = [action, ident, item and [item[k] for k in ("version", "where", "sha256")], record and [record["version"], record["sha256"]]]
         token = hashlib.sha256(json.dumps(bound, ensure_ascii=False).encode("utf-8")).hexdigest()[:24]
@@ -825,57 +825,57 @@ class Installer:
     def plan(self, ident, action, package=None):
         """What will happen, in words. Nothing is downloaded or changed."""
         if self.busy:
-            raise InstallError("正在做另一个安装操作，做完再试")
+            raise InstallError("已有安装任务正在执行，请稍后重试")
         if self.pending():
-            raise InstallError("上次的安装没做完，先点「恢复」")
+            raise InstallError("上次安装操作未完成，请先点击「恢复」")
         item, record, token = self._prepare(ident, action, package)
         target = self.folder / ident
         source = f"{item['url']}（版本 {item['version']}）" if package else ""
-        commands = "它自带的命令由中控台直接启动，不经过命令行解释器。装插件等于信任一段本机代码，来路不明的不要装。"
+        commands = "插件命令将直接启动（不经过命令行解释器）。安装插件即信任本机代码，请仅安装可信来源的插件。"
         deletes, keeps, can_delete = [], [], False
         if action == "install":
             name = item["name"]
-            lines = [f"安装包：{source}" if package else f"从 {item['url']} 取安装包（版本 {item['version']}），校验值对上才继续。",
-                     f"装到 {target}", commands, "装完做健康检查；任何一步失败都删掉这次装的东西，回到现在的样子。"]
+            lines = [f"安装包：{source}" if package else f"将从 {item['url']} 下载 v{item['version']} 并校验 SHA-256。",
+                     f"安装目录：{target}", commands, "安装后执行健康检查，失败将自动删除本次安装内容并恢复原状。"]
             if ident in self.registry.disabled:
-                lines.append("它现在是停用状态，装好后仍然停用。")
+                lines.append("当前为停用状态，安装后保持停用。")
             if (self.work / "kept" / ident).is_dir():
                 keeps = summarize([rel for rel, _, _ in walk(self.work / "kept" / ident)])
-                lines.append("上次卸载保留的数据会带回来；当时改过的程序文件，包里也有的用包里的。")
+                lines.append("将恢复上次卸载保留的数据；同名程序文件以新包为准。")
         elif action == "update":
             plugin = self._external(ident) or parse_manifest(target)
             name = item["name"]
             older = item["version"] != record["version"] and not newer(item["version"], record["version"])
-            step = "版本没变，把缺了或被改过的文件补回来" if item["version"] == record["version"] else f"版本 {record['version']} → {item['version']}"
-            lines = [f"{step}{'（比现在的旧）' if older else ''}。安装包：{item['url']}" if package
-                     else f"{step}，从 {item['url']} 取安装包，校验值对上才继续。",
-                     f"换掉 {target} 里的程序文件，上一版留在 {self.work / 'previous' / ident}", commands,
-                     "新版健康检查不过就自动退回现在这一版。"]
+            step = "版本不变，修复缺失或被修改的文件" if item["version"] == record["version"] else f"版本 {record['version']} → {item['version']}"
+            lines = [f"{step}{'（低于当前版本）' if older else ''}。安装包：{item['url']}" if package
+                     else f"{step}，将从 {item['url']} 下载并校验 SHA-256。",
+                     f"将替换 {target} 中的程序文件，上一版保留于 {self.work / 'previous' / ident}", commands,
+                     "健康检查失败将自动退回当前版本。"]
             keeps = summarize(user_files(target, record["files"], plugin.user_data))
         else:
             plugin = self._external(ident) or self._by_hand(ident)
             name, target = plugin.name, plugin.folder
             lines = []
             if plugin.manage.get("stop"):
-                lines.append("先运行它的停止命令。")
+                lines.append("先执行插件停止命令。")
             if plugin.manage.get("uninstall"):
-                lines.append("运行它自己的卸载命令（它装到别处的东西由这条命令处理）。")
+                lines.append("执行插件卸载命令（同时清理其外部安装内容）。")
             if record:
                 keep = user_files(target, record["files"], plugin.user_data, changed=True)
                 count = sum(1 for _, _, link in walk(target) if not link) - len(keep)
-                deletes = [f"{target} 里安装时放进去的 {max(count, 0)} 个文件", "留着的上一版"]
+                deletes = [f"{target} 中的 {max(count, 0)} 个程序文件", "上一版本备份"]
                 keeps = summarize(keep)
                 can_delete = True
                 if keeps:
-                    lines.append(f"保留的数据挪到 {self.work / 'kept' / ident}，以后重装会带回来。")
+                    lines.append(f"保留数据将移至 {self.work / 'kept' / ident}，重装时自动恢复。")
             else:
-                lines.append(f"它不是中控台装的，{target} 里的文件由它自己的命令处理，中控台不删。")
+                lines.append(f"该插件非中控台安装，{target} 中的文件由其卸载命令处理。")
         return {"ok": True, "id": ident, "action": action, "title": f"{ACTIONS[action]}「{name}」", "lines": lines,
                 "deletes": deletes, "keeps": keeps, "canDeleteData": can_delete, "token": token}
 
     # ---------- one action at a time ----------
     def _acquire(self):
-        busy = InstallError("正在做另一个安装操作，做完再试")
+        busy = InstallError("已有安装任务正在执行，请稍后重试")
         if not self._lock.acquire(blocking=False):
             raise busy
         try:
@@ -917,17 +917,17 @@ class Installer:
     def apply(self, ident, action, token, delete_data=False, *, wait=False, package=None):
         """Do what `plan` described. Returns at once unless `wait`; progress and result are in `overview`."""
         if not self.folder:
-            raise InstallError("设置里没有外部插件目录，装不了插件")
+            raise InstallError("未配置外部插件目录，无法安装插件")
         self._acquire()
         try:
             if self.pending():
-                raise InstallError("上次的安装没做完，先点「恢复」")
+                raise InstallError("上次安装操作未完成，请先点击「恢复」")
             self.busy = {"id": ident, "name": ident, "action": action, "stage": "准备"}
             self._said = []
             self._let_starts_finish()
             item, record, expected = self._prepare(ident, action, package)
             if token != expected:
-                raise InstallError("情况变了（来源清单或已装版本不一样了），重新确认一次")
+                raise InstallError("状态已变化（来源清单或已装版本不一致），请重新确认")
             name = item["name"] if item else (self._external(ident) or self._by_hand(ident)).name
             self.busy["name"] = name
         except BaseException:
@@ -949,12 +949,12 @@ class Installer:
                 try:
                     finished, _ = self._recover()
                     ok = forward if finished is None else finished
-                    message = (f"「{name}」{ACTIONS[action]}完成（收尾时出过错，已补上）" if ok
-                               else f"没{ACTIONS[action]}成：{reason}。已经恢复原样。")
+                    message = (f"「{name}」{ACTIONS[action]}完成（收尾异常已恢复）" if ok
+                               else f"{ACTIONS[action]}失败：{reason}，已恢复原状。")
                 except Exception as again:
                     ok = False
-                    message = (f"「{name}」{ACTIONS[action]}只差收尾没做完（{in_words(again)}），处理后点「恢复」。" if forward
-                               else f"没{ACTIONS[action]}成：{reason}。恢复也没做完（{in_words(again)}），处理后点「恢复」。")
+                    message = (f"「{name}」{ACTIONS[action]}收尾未完成（{in_words(again)}），请处理后点击「恢复」。" if forward
+                               else f"{ACTIONS[action]}失败：{reason}。恢复未完成（{in_words(again)}），请处理后点击「恢复」。")
                 done = self._finish(ident, action, ok, message, err.output if isinstance(err, CommandFailed) else ())
                 if not isinstance(err, Exception):
                     raise
@@ -974,10 +974,10 @@ class Installer:
         """In words, while this plugin's files are being changed or were left half changed; its program must stay off."""
         busy = self.busy
         if busy and busy["id"] == ident:
-            return f"中控台正在{ACTIONS.get(busy['action'], '安装')}它"
+            return f"正在{ACTIONS.get(busy['action'], '安装')}此插件"
         journal = None if busy else self._journal()
         if journal and journal.get("id") == ident:
-            return f"上次的{ACTIONS.get(journal.get('action'), '安装')}没做完，先到插件管理页点「恢复」"
+            return f"上次{ACTIONS.get(journal.get('action'), '安装')}未完成，请先到插件管理页点击「恢复」"
         return ""
 
     def _let_starts_finish(self):
@@ -993,15 +993,15 @@ class Installer:
         journal = self._journal() or {}
         ident, action, name = journal.get("id", ""), journal.get("action", ""), journal.get("name") or "某个插件"
         self._said = []
-        self.busy = {"id": ident, "name": name, "action": action, "stage": "恢复上次没做完的操作"}
+        self.busy = {"id": ident, "name": name, "action": action, "stage": "恢复未完成操作"}
         self._let_starts_finish()
 
         def work():
             try:
                 _, done = self._recover()
-                return self._finish(ident, action, True, f"上次给「{name}」做的{ACTIONS.get(action, '安装')}没做完，{done}。")
+                return self._finish(ident, action, True, f"上次{ACTIONS.get(action, '安装')}「{name}」未完成，{done}。")
             except BaseException as err:
-                done = self._finish(ident, action, False, f"「{name}」上次没做完的操作还没恢复：{in_words(err)}")
+                done = self._finish(ident, action, False, f"「{name}」未完成操作恢复失败：{in_words(err)}")
                 if not isinstance(err, Exception):
                     raise
                 return done
@@ -1018,7 +1018,7 @@ class Installer:
         one, else by the command line itself. What went wrong is in the answer, for people."""
         try:
             if not self.folder:
-                raise InstallError("设置里没有外部插件目录，装不了插件")
+                raise InstallError("未配置外部插件目录，无法安装插件")
             if self.pending():
                 before = self.recover(wait=True)
                 if not before["ok"]:
@@ -1028,7 +1028,7 @@ class Installer:
         except InstallError as err:
             return {"ok": False, "changed": False, "message": str(err), "next": []}
         except OSError as err:
-            return {"ok": False, "changed": False, "message": f"没做成：{in_words(err)}", "next": []}
+            return {"ok": False, "changed": False, "message": f"操作失败：{in_words(err)}", "next": []}
 
     def _install_file(self, path):
         item = self.picked(path)
@@ -1047,7 +1047,7 @@ class Installer:
         record = self._records().get(ident)
         if not self._external(ident) and not self._by_hand(ident):
             if not record:
-                return {"ok": True, "changed": False, "id": ident, "message": f"没有装「{ident}」，不用移除", "next": []}
+                return {"ok": True, "changed": False, "id": ident, "message": f"未安装「{ident}」，无需移除", "next": []}
             return {**self._forget(ident), "changed": True, "id": ident}
         plan = self.plan(ident, "uninstall")
         done = self.apply(ident, "uninstall", plan["token"], delete_data, wait=True)
@@ -1063,7 +1063,7 @@ class Installer:
         except BaseException:
             self._release()
             raise
-        return self._finish(ident, "uninstall", True, f"「{ident}」的文件夹早就不在了，记录也去掉了")
+        return self._finish(ident, "uninstall", True, f"「{ident}」目录已不存在，已清理安装记录")
 
     # ---------- commands and health ----------
     def _stage(self, text):
@@ -1073,11 +1073,11 @@ class Installer:
 
     def _popen(self, plugin, args, action, keep_data):
         if not self.registry.owns(plugin):
-            raise InstallError(f"{plugin.folder} 不在这份设置的插件目录里，不运行它的命令")
+            raise InstallError(f"{plugin.folder} 不在当前设置的插件目录内，拒绝执行命令")
         try:
             return launch(plugin, args, action, keep_data=keep_data)
         except OSError as err:
-            raise InstallError(f"它的程序启动不了：{err.strerror}") from None
+            raise InstallError(f"程序启动失败：{err.strerror}") from None
 
     @staticmethod
     def _kill(process):
@@ -1091,7 +1091,7 @@ class Installer:
         args = command_line(plugin, name)
         if not args:
             return False
-        self._stage(f"运行它的{label}命令")
+        self._stage(f"执行{label}命令")
         # The command may make the token, or take it away.
         written, token, output = log_size(plugin), token_to_hide(plugin), []
         process = self._popen(plugin, args, name, keep_data)
@@ -1102,13 +1102,13 @@ class Installer:
             while True:
                 left = until - time.monotonic()
                 if left <= 0:
-                    raise CommandFailed(f"它的{label}命令跑太久，已停掉", output)
+                    raise CommandFailed(f"{label}命令超时，已中止", output)
                 try:
                     code = process.wait(min(left, self.say_seconds))
                     break
                 except subprocess.TimeoutExpired:
                     if (left := until - time.monotonic()) > 0:
-                        self.tell(f"还在等「{plugin.name}」的{label}命令，最多还要等 {math.ceil(left / 60)} 分钟")
+                        self.tell(f"正在等待「{plugin.name}」{label}命令完成（最多剩余 {math.ceil(left / 60)} 分钟）")
         except BaseException:
             self._kill(process)  # nobody else would: it holds on to the folder that is to be put right
             raise
@@ -1122,7 +1122,7 @@ class Installer:
                 self._said = self._said + [line for line in said if line not in self._said]
             tidy(plugin)
         if code and check:
-            raise CommandFailed(f"它的{label}命令没成功（退出码 {code}），记录在 {log_path(plugin)}", output)
+            raise CommandFailed(f"{label}命令失败（退出码 {code}），日志：{log_path(plugin)}", output)
         return True
 
     def _answers(self, plugin, timeout=1.5):
@@ -1155,7 +1155,7 @@ class Installer:
         deadline = time.monotonic() + min(10, self.health_seconds)
         while self._answers(plugin)[0]:
             if time.monotonic() > deadline:
-                raise InstallError("它还在运行，停不下来；先把它关掉再试")
+                raise InstallError("插件仍在运行且无法停止，请手动关闭后重试")
             time.sleep(0.2)
 
     def _health(self, ident):
@@ -1165,8 +1165,8 @@ class Installer:
         trial = Registry(self.registry.dirs)
         plugin = trial.get(ident)
         if not plugin or plugin.folder != target or plugin.state != "ok":
-            reason = next((p.error for p in trial.listed if p.folder == target and p.error), "中控台载入不了它")
-            raise InstallError(f"健康检查没过：{reason}")
+            reason = next((p.error for p in trial.listed if p.folder == target and p.error), "无法加载插件")
+            raise InstallError(f"健康检查失败：{reason}")
         if not plugin.remote:
             return plugin
         written = log_size(plugin)
@@ -1178,13 +1178,13 @@ class Installer:
                 break
             process = self._started.get(ident)
             if process and process.poll():
-                raise CommandFailed(f"健康检查没过：它启动后就退出了（记录在 {log_path(plugin)}）", printed(plugin, written, {token_to_hide(plugin)}))
+                raise CommandFailed(f"健康检查失败：启动后立即退出（日志：{log_path(plugin)}）", printed(plugin, written, {token_to_hide(plugin)}))
             if time.monotonic() > deadline:
-                raise InstallError(f"健康检查没过：等了 {self.health_seconds} 秒它还没应答")
+                raise InstallError(f"健康检查失败：等待 {self.health_seconds} 秒无响应")
             time.sleep(0.2)
         running = value.get("version") if isinstance(value, dict) else None
         if isinstance(running, str) and running != plugin.version:
-            raise InstallError(f"健康检查没过：应答的是版本 {running}，装的是 {plugin.version}（旧程序还在跑？）")
+            raise InstallError(f"健康检查失败：响应版本为 {running}，安装版本为 {plugin.version}（可能旧程序未退出）")
         return plugin
 
     # ---------- install and update ----------
@@ -1202,11 +1202,11 @@ class Installer:
         root = unpack(archive, staging / "files")
         plugin = parse_manifest(root)
         if plugin.state != "ok":
-            raise InstallError(f"安装包的说明用不了：{plugin.error}")
+            raise InstallError(f"安装包说明文件无效：{plugin.error}")
         if plugin.id != item["id"] or plugin.version != item["version"]:
-            raise InstallError(f"安装包里是 {plugin.id} {plugin.version}，清单写的是 {item['id']} {item['version']}")
+            raise InstallError(f"安装包内为 {plugin.id} {plugin.version}，与清单 {item['id']} {item['version']} 不一致")
         if plugin.manage.get("start") and not plugin.manage.get("stop"):
-            raise InstallError("它带启动命令却没带停止命令，装坏了或要更新时没法停下它")
+            raise InstallError("插件声明了启动命令但缺少停止命令，无法安全更新或恢复")
         return root, plugin
 
     def _install(self, journal, item, _record):
@@ -1217,14 +1217,14 @@ class Installer:
         copy_files(kept, root, carried)
         if os.path.lexists(target):
             if not vacant(target):
-                raise InstallError(f"{target} 刚刚被别的程序建出来了")
+                raise InstallError(f"{target} 已被其他程序创建")
             remove_tree(target)
         self._note(journal, phase="placing", inode=os.stat(root).st_ino)
         move(root, target)
         plugin = parse_manifest(target)
         if plugin.manage.get("install") or plugin.manage.get("start"):
             if plugin.remote and self._answers(plugin)[0]:
-                raise InstallError("它要用的端口上已经有同样的程序在跑，先关掉")
+                raise InstallError("目标端口已有同类程序运行，请先关闭")
         if plugin.manage.get("install"):
             self._note(journal, phase="command", ran=True)
             self._run(plugin, "install", "安装")
@@ -1234,7 +1234,7 @@ class Installer:
         record = {"version": item["version"], "sha256": item["sha256"], "url": item["url"], "files": files}
         self._note(journal, phase="done", record=record)
         self._commit(journal)
-        return f"「{journal['name']}」装好了"
+        return f"「{journal['name']}」已安装"
 
     def _update(self, journal, item, record):
         ident = item["id"]
@@ -1243,7 +1243,7 @@ class Installer:
         old = parse_manifest(target)
         running = self._answers(old)[0]
         self._note(journal, phase="stopping", wasRunning=running)
-        self._stage("停掉旧版")
+        self._stage("停止旧版本")
         self._stop(old)
         # The user's files go into the new version; the old folder stays whole for going back.
         data = [*old.user_data, *fresh.user_data]
@@ -1265,7 +1265,7 @@ class Installer:
         self._note(journal, phase="done",
                    record={"version": item["version"], "sha256": item["sha256"], "url": item["url"], "files": files, "previous": previous})
         self._commit(journal)
-        return f"「{journal['name']}」更新到了 {item['version']}，上一版还留着"
+        return f"「{journal['name']}」已更新至 {item['version']}，上一版本已保留"
 
     def _commit(self, journal):
         """Everything passed: keep the old version, write the record, clean up. Safe to run twice."""
@@ -1301,7 +1301,7 @@ class Installer:
         target, backup = plugin.folder, self.work / "backup" / ident
         self._note(journal, phase="stopping", wasRunning=self._answers(plugin)[0], deleteData=delete_data,
                    inode=os.stat(target).st_ino, record=record, userData=plugin.user_data, folder=str(target))
-        self._stage("停掉它")
+        self._stage("停止插件")
         if record or plugin.manage.get("stop"):  # else its own command is the only one that knows what is to be stopped
             self._stop(plugin)
         remove_tree(backup)
@@ -1317,15 +1317,15 @@ class Installer:
             if os.path.isdir(target) and vacant(target):
                 with suppress(OSError):
                     remove_tree(target)  # a command that runs in its own folder cannot take that away
-            left = f"。{target} 里还有文件，中控台不删；要换成安装包，先把这个文件夹挪走" if (target / MANIFEST).is_file() else ""
-            return f"「{journal['name']}」的卸载命令跑完了{left}"
+            left = f"。{target} 仍有残留文件未删除；如需改用安装包，请先移走该目录" if (target / MANIFEST).is_file() else ""
+            return f"「{journal['name']}」卸载命令执行完成{left}"
         self._note(journal, phase="moving")
         if self._ours(target, journal):
             remove_tree(self.work / "trash" / ident)
             move(target, self.work / "trash" / ident)
         self._note(journal, phase="removing")
         self._remove(journal)
-        return f"「{journal['name']}」卸载了" + ("，数据也删了" if delete_data else "，你的数据还留着")
+        return f"「{journal['name']}」已卸载" + ("，数据已删除" if delete_data else "，数据已保留")
 
     def _remove(self, journal):
         """The part of a removal that only goes forward. Safe to run again."""
@@ -1372,13 +1372,13 @@ class Installer:
                 here = os.path.lexists(target) or any(parse_manifest(p).id == ident for p in self.folder.iterdir() if (p / MANIFEST).is_file())
                 if not here and (source / MANIFEST).is_file():
                     move(source, target)
-                    told.append(f"「{ident}」原来的文件夹放回去了")
+                    told.append(f"已恢复「{ident}」原目录")
                 elif vacant(source):
                     remove_tree(source)
                 else:
                     kept = self.work / "rescued" / f"{ident}-{time.strftime('%Y%m%d-%H%M%S')}-{where}"
                     move(source, kept)
-                    told.append(f"「{ident}」另有一份文件留在 {kept}，数据要是不对就从那里取")
+                    told.append(f"「{ident}」另有文件保留于 {kept}，如数据异常可从中恢复")
         return told
 
     def _recover(self):
@@ -1387,7 +1387,7 @@ class Installer:
         file = self.work / "journal.json"
         journal = self._journal()
         if journal is None:
-            return None, "没有要恢复的"
+            return None, "无待恢复操作"
         if not journal:
             # Read once more: it may have been in use only, and it is all that tells what to do.
             raw = patiently(file.read_bytes)
@@ -1400,7 +1400,7 @@ class Installer:
         if not isinstance(ident, str) or not ID_RE.fullmatch(ident) or action not in ACTIONS or not isinstance(phase, str):
             told = self._without_journal()
             patiently(os.replace, file, self.work / "journal.bad.json")
-            return False, "；".join(["记录坏了，已挪到一边", *told, "到插件管理页看一眼它在不在、对不对，不对就再装一次它的安装包"])
+            return False, "；".join(["安装记录已损坏并移走", *told, "请在插件管理页核对插件状态，如有异常请重新安装"])
         self._doing = journal
         child = journal.get("child")
         if child and child[1] and process_started(child[0]) == child[1]:
@@ -1410,20 +1410,20 @@ class Installer:
                     break
                 time.sleep(0.1)
             else:
-                raise InstallError("它上次的命令还在跑，停不掉")
+                raise InstallError("上次命令仍在运行且无法停止")
         target = self._target(journal)
         if phase == "done":
             self._commit(journal)
-            return True, "现在补记完了"
+            return True, "已完成收尾记录"
         if self._only_forward(journal):
             self._remove(journal)
-            return True, "现在接着删完了"
+            return True, "已完成剩余删除"
         if phase not in ("start", "download"):
-            self._stage("没做成，恢复原样")
+            self._stage("操作失败，正在恢复原状")
             {"install": self._undo_install, "update": self._undo_update, "uninstall": self._undo_uninstall}[action](journal, target)
         remove_tree(self.work / "staging")
         self._strike()
-        return False, "已经恢复原样"
+        return False, "已恢复原状"
 
     def _ours(self, target, journal):
         return os.path.isdir(target) and os.stat(target).st_ino == journal.get("inode")
