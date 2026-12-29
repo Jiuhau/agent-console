@@ -489,7 +489,7 @@ class Panel:
             for plugin, why in self.supervisor.given_up()] + [
             {"id": f"console:often:{plugin.id}", "kind": "plugin", "source": "console", "label": "接口频繁重启",
              "title": f"「{plugin.name}」接口在 {self.supervisor.often_minutes} 分钟内重启 {count} 次",
-             "text": f"中控台将继续自动拉起；连续 {self.supervisor.often_minutes} 分钟无异常后此提醒自动消失。"
+             "text": f"中控台将继续自动重启。连续 {self.supervisor.often_minutes} 分钟无需重启后，提醒自动消失。"
                      f"启动记录：{log_path(plugin)}"}
             for plugin, count in self.supervisor.keeps_stopping()]
 

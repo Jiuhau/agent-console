@@ -282,7 +282,7 @@ def read_token(plugin):
             token = path.read_text(encoding="utf-8-sig").strip()
         except (OSError, UnicodeError):
             _tokens.pop(path, None)
-            raise PluginError("尚未启动（找不到令牌文件）") from None
+            raise PluginError("未启动（无法读取令牌文件）") from None
         if not token or len(token) > 4000 or not token.isascii() or not token.isprintable():
             raise PluginError("令牌文件内容不对")
         _tokens[path] = stamp, token
@@ -467,7 +467,7 @@ def command_line(plugin, name):
     if not program:
         raise ValueError(f"找不到可执行程序 {args[0]}")
     if program.rstrip(". ").lower().endswith((".bat", ".cmd")):
-        raise ValueError(f"不支持直接运行批处理文件 {Path(program).name}")
+        raise ValueError(f"不支持直接运行批处理文件 {Path(program).name}，需使用命令行解释器")
     return [program, *args[1:]]
 
 
