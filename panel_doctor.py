@@ -197,9 +197,9 @@ def one_plugin(plugin, record, installer, is_open):
     except PluginError as err:
         value, why = None, str(err)
     if why and not is_open:
-        return row("note", f"{about}，中控台未运行，接口未启动")
+        return row("note", f"{about}，中控台未运行，接口检查失败（{why}）")
     if why:
-        return row("bad", f"接口未运行：{why}", f"请在插件管理页点击「启动」；仍失败请查看日志 {log_path(plugin)}")
+        return row("bad", f"接口检查失败：{why}", f"请在插件管理页点击「启动」；仍失败请查看日志 {log_path(plugin)}")
     answered = value.get("version") if isinstance(value, dict) else None
     if isinstance(answered, str) and answered != plugin.version:
         return row("bad", f"运行中接口版本为 {answered}，安装版本为 {plugin.version}", "重新安装或停止旧进程后点击「启动」")
@@ -221,8 +221,8 @@ def plugins(app_root, data_root, is_open):
         return [finding("plugins", "插件", "bad", str(err), "稍后重试检查；若持续异常请重启电脑")]
     journal = installer._journal()
     if journal is not None:
-        rows.append(finding("unfinished", "插件安装", "bad", f"「{journal.get('name') or journal.get('id') or '插件'}」的安装操作未完成（或正在进行）",
-                            "若正在安装请等待完成；否则请到插件管理页点击「恢复」"))
+        rows.append(finding("unfinished", "插件安装", "bad", f"「{journal.get('name') or journal.get('id') or '插件'}」的插件操作未完成或仍在进行",
+                            "操作仍在进行时请等待，否则请在插件管理页点击「恢复」"))
     if not registry.listed and journal is None:
         rows.append(finding("plugins", "插件", "note", f"未安装插件（{installer.folder}）"))
     for plugin in registry.listed:

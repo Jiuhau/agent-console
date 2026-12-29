@@ -55,7 +55,7 @@ def change(data_root, command, **what):
         done = ask_console(data_root, {"command": command, "package": what.get("package", ""), "id": what.get("ident", ""),
                                        "deleteData": what.get("delete_data", False)})
     except OSError:
-        return {"ok": False, "changed": False, "message": "中控台上次异常退出，请重新打开以完成恢复后重试", "next": []}
+        return {"ok": False, "changed": False, "message": "与中控台通信中断。请先在插件管理页核对操作结果，必要时点击「恢复」后重试", "next": []}
     except OtherConsole as err:
         return {"ok": False, "changed": False, "message": str(err), "next": []}
     if done is not None:
