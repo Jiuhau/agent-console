@@ -86,14 +86,14 @@ def read_object(path):
     except FileNotFoundError:
         return {}, "", False
     except json.JSONDecodeError as err:
-        return {}, f"第 {err.lineno} 行第 {err.colno} 个字附近写得不对", False
+        return {}, f"第 {err.lineno} 行第 {err.colno} 列语法错误", False
     except UnicodeError:
         return {}, "编码不是 UTF-8", False
     except (ValueError, RecursionError):
-        return {}, "内容读不懂", False
+        return {}, "无法解析内容", False
     except OSError as err:
-        return {}, f"读不到它（{err.strerror}）", True
-    return (value, "", False) if isinstance(value, dict) else ({}, "最外层要是一对花括号", False)
+        return {}, f"无法读取（{err.strerror}）", True
+    return (value, "", False) if isinstance(value, dict) else ({}, "根节点必须是 JSON 对象", False)
 
 
 def file_problem(path):

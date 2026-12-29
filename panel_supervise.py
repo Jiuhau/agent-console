@@ -21,7 +21,7 @@ from panel_plugins import parse_manifest, tidy
 SETTLE_SECONDS = 20   # after an interface that was running stops, or its files change: an installer may be at work
 START_SECONDS = 30    # how long a start command has until the health check must pass
 STABLE_SECONDS = 60   # one that falls over sooner after being started counts as not having come up
-GONE = "它的文件夹不在了（可能被卸载或移走），到插件管理页点「刷新」"
+GONE = "插件目录不存在（可能已卸载或移动），请在插件管理页点击「刷新」"
 
 
 class Watch:
@@ -217,14 +217,14 @@ class Supervisor:
             ended = not self.registry.running(plugin.id) if watch.process else now >= watch.due
             if ended:
                 watch.fell = False
-                self._not_up(plugin, watch, f"起来后不到 {STABLE_SECONDS} 秒又停了（{reason}）", least=SETTLE_SECONDS)
+                self._not_up(plugin, watch, f"启动后 {STABLE_SECONDS} 秒内退出（{reason}）", least=SETTLE_SECONDS)
                 return
         if watch.phase == "starting":
             if now >= watch.deadline:
                 process = self.registry.started.get(plugin.id)
                 code = process.poll() if process else None
-                self._not_up(plugin, watch, f"等了 {START_SECONDS} 秒，健康检查还没通过（{reason}）"
-                             + (f"；启动命令已经退出，退出码 {code}" if code else ""))
+                self._not_up(plugin, watch, f"等待 {START_SECONDS} 秒后健康检查仍未通过（{reason}）"
+                             + (f"；进程已退出，退出码 {code}" if code else ""))
             return
         if not auto:
             return
@@ -261,17 +261,17 @@ class Supervisor:
             if self.cancel.is_set():
                 return "中控台正在关闭"
             if hold := self._hold(plugin):
-                return f"{hold}，弄完再试"
+                return f"{hold}，完成后重试"
             if self.registry.running(plugin.id):
                 # Often the service itself, so it is neither ended for being slow nor joined by a second one.
-                self._not_up(plugin, watch, "上次启动的程序还在跑，但接口一直不应答，所以没有再起一个；点「启动」会先停掉它")
+                self._not_up(plugin, watch, "上次启动的进程仍在运行但无响应，未重复启动；点击「启动」将先停止原进程")
                 return ""
             watch.manual, watch.began = manual, self.clock()
             how = "手动启动" if manual else f"自动启动（第 {watch.failures + 1} 次）"
             try:
                 self.registry.start(plugin.id, how=how)
             except (OSError, ValueError) as err:
-                text = str(err) if isinstance(err, ValueError) else f"它的程序启动不了：{err.strerror or err}"
+                text = str(err) if isinstance(err, ValueError) else f"程序启动失败：{err.strerror or err}"
                 write_log(plugin, f"{how}没做成")
                 self._not_up(plugin, watch, text)
                 return ""
@@ -296,15 +296,15 @@ class Supervisor:
         """The user pressed「启动」. Raises ValueError with the reason when nothing can be started."""
         plugin = self.registry.get(ident)
         if not plugin or not self.startable(plugin):
-            raise ValueError("这个插件没有提供启动方式")
+            raise ValueError("该插件未提供启动命令")
         if self.registry.health(plugin.id, fresh=True)[0] == "ok":
-            return {"ok": True, "message": "它已经在跑了"}
+            return {"ok": True, "message": "插件已在运行"}
         watch = self._watch(plugin.id)
         with watch.lock:
             if watch.phase == "starting":
-                return {"ok": True, "message": "已经在启动了，稍等"}
+                return {"ok": True, "message": "插件正在启动，请稍候"}
             if hold := self._hold(plugin):
-                raise ValueError(f"{hold}，弄完再试")
+                raise ValueError(f"{hold}，完成后重试")
             if self.registry.running(plugin.id):
                 write_log(plugin, "手动启动：上次启动的程序还在跑但不应答，先停掉它")
                 self.registry.end(plugin.id)
@@ -351,19 +351,19 @@ class Supervisor:
                 "coming": watch.phase == "starting" or self.expects(plugin.id)}
 
     def _words(self, plugin, watch):
-        auto, last = self.wanted(plugin), f"上次没起来的原因：{watch.why}。" if watch.why else ""
+        auto, last = self.wanted(plugin), f"上次失败原因：{watch.why}。" if watch.why else ""
         if hold := self._hold(plugin):
-            return f"{hold}。弄完" + ("会自动启动它。" if auto else "再点「启动」。")
+            return f"{hold}，完成后" + ("将自动启动。" if auto else "请点击「启动」。")
         if watch.phase == "starting":
-            begun = "已经发出启动命令" if watch.manual else f"正在自动启动它（第 {watch.failures + 1} 次）"
-            return f"{begun}，最多等 {START_SECONDS} 秒。{last}"
+            begun = "已发出启动命令" if watch.manual else f"正在自动启动（第 {watch.failures + 1} 次）"
+            return f"{begun}，最多等待 {START_SECONDS} 秒。{last}"
         if not auto:
-            return f"没启动成。{last}" if watch.phase == "failed" else "它没有设成自动启动，要用时点「启动」。"
+            return f"启动失败。{last}" if watch.phase == "failed" else "未启用自动启动，请手动点击「启动」。"
         if watch.gone is not None:
             return GONE + "。"
         if watch.phase == "failed":
-            return f"连着 {watch.failures} 次没起来，中控台不再自动试。{last}处理好以后点「启动」。"
+            return f"连续 {watch.failures} 次启动失败，已停止自动重试。{last}排查后请点击「启动」。"
         if watch.failures:
-            return (f"中控台正在自动重试：已经试了 {watch.failures} 次，{watch.due_clock} 再试；"
-                    f"连着 {self.times} 次起不来就停下，在待处理里提醒你。{last}")
-        return f"刚停下。{SETTLE_SECONDS} 秒左右还没恢复，中控台会自动启动它。" if watch.phase == "down" else "中控台马上检查并启动它。"
+            return (f"正在自动重试（已失败 {watch.failures} 次，将于 {watch.due_clock} 重试；"
+                    f"连续 {self.times} 次失败后将停止并在待处理提醒）。{last}")
+        return f"已停止，约 {SETTLE_SECONDS} 秒后仍未恢复将自动启动。" if watch.phase == "down" else "即将检查并启动。"

@@ -33,7 +33,7 @@ window.createAddAgent = function ({ esc, apiGet, apiPost, showToast, renderAgent
     ask = ask || ADD;
     return (ask.now ? '<div class="form-label">现在</div><p class="ask-now">' + esc(ask.now) + '</p>' : '') + '<label class="form-label" for="addAgentAccount">执行账号</label>' + choices(accounts, ask.preferred) +
       '<label class="form-label" for="addAgentText">' + esc(ask.label) + '</label>' +
-      '<textarea class="form-control" id="addAgentText" name="text" rows="3" maxlength="4000" placeholder="比如：' + esc(ask.example) + '">' + esc(drafts[ask.draft || ''] || '') + '</textarea>' +
+      '<textarea class="form-control" id="addAgentText" name="text" rows="3" maxlength="4000" placeholder="例如：' + esc(ask.example) + '">' + esc(drafts[ask.draft || ''] || '') + '</textarea>' +
       '<p class="form-hint">' + esc(ask.hint) + '</p>';
   }
 
@@ -50,12 +50,12 @@ window.createAddAgent = function ({ esc, apiGet, apiPost, showToast, renderAgent
       }
       accounts = data.accounts;
     } catch (_) {
-      showToast('读不到可用的 AI，请稍后再试');
+      showToast('无法获取可用账号，请稍后重试');
       return;
     }
     dialog(ask.title, form(accounts, ask), {
       label: '开始',
-      busy: '正在打开窗口，大约半分钟…',
+      busy: '正在打开窗口（约 30 秒）…',
       run: async function () {
         const data = new FormData(document.getElementById('modalForm'));
         drafts[key] = String(data.get('text') || '');

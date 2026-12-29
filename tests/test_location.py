@@ -66,7 +66,7 @@ class Doctor(Case):
         look = lambda files: panel_doctor.program_files(self.app, {"version": "1", "files": files})
         self.assertEqual(look({"a.py": digest})["state"], "ok")
         row = look({"a.py": digest, "b.py": digest, "c.py": digest})
-        self.assertEqual((row["state"], "缺了 1 个：c.py" in row["text"], "不一样 1 个：b.py" in row["text"], bool(row["fix"])), ("bad", True, True, True))
+        self.assertEqual((row["state"], "缺失 1 个：c.py" in row["text"], "内容已变更 1 个：b.py" in row["text"], bool(row["fix"])), ("bad", True, True, True))
         self.assertEqual(panel_doctor.program_files(self.app, ["a.py"])["state"], "bad")  # the list as it was before
 
     def test_the_browser(self):
@@ -106,7 +106,7 @@ class Doctor(Case):
         states = {ident: closed[f"plugin:{ident}"]["state"] for ident in ("whole", "other", "damaged", "hand", "broken", "gone", "silent")}
         self.assertEqual(states, {"whole": "ok", "other": "bad", "damaged": "bad", "hand": "ok", "broken": "bad", "gone": "bad", "silent": "note"})
         self.assertEqual(opened["plugin:silent"]["state"], "bad")
-        self.assertIn("手工放进去的", closed["plugin:hand"]["text"])
+        self.assertIn("手动安装", closed["plugin:hand"]["text"])
         self.assertTrue(all(row["fix"] for row in opened.values() if row["state"] == "bad"))
         self.assertEqual(sorted(str(p) for p in self.data.rglob("*")), before)  # it only looks
 

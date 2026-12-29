@@ -44,12 +44,12 @@ window.createPluginsPage = function (app) {
   function offer(s) {
     const adds = (s.fills || []).length ? '<p>安装后新增页面：' + esc(s.pages.join('、')) + '</p>' : '';
     if (s.planned) {
-      return '<article class="todo-card"><div class="card-line"><span class="status-pill idle"><span class="dot"></span>没装</span></div>' +
+      return '<article class="todo-card"><div class="card-line"><span class="status-pill idle"><span class="dot"></span>未安装</span></div>' +
         '<h2 class="inspector-title">' + esc(s.name) + '</h2><p>' + esc(s.description) + '</p>' + adds +
         '<p>暂无下载地址，需从文件安装。</p>' +
         '<div class="btn-row">' + button('安装说明', 'data-plugin-guide="' + esc(s.id) + '" data-key="guide-' + esc(s.id) + '"', true) + '</div></article>';
     }
-    return '<article class="todo-card"><div class="card-line"><span class="status-pill idle"><span class="dot"></span>' + (s.installed ? '已装' : '没装') + '</span>' +
+    return '<article class="todo-card"><div class="card-line"><span class="status-pill idle"><span class="dot"></span>' + (s.installed ? '已安装' : '未安装') + '</span>' +
         '<time>' + esc('v' + s.version + (s.own ? ' · 自定义来源' : '')) + '</time></div>' +
       '<h2 class="inspector-title">' + esc(s.name) + '</h2>' +
       (s.description ? '<p>' + esc(s.description) + '</p>' : '') + adds +
@@ -61,7 +61,7 @@ window.createPluginsPage = function (app) {
   function installSection() {
     const info = state.install;
     if (!info) return '';
-    return '<div class="plugin-sources-head"><h2 class="inspector-title">可以安装</h2>' + pickButton(info.available.length > 0) + '</div>' +
+    return '<div class="plugin-sources-head"><h2 class="inspector-title">可安装</h2>' + pickButton(info.available.length > 0) + '</div>' +
       (info.available.length ? info.available.map(offer).join('')
         : '<p class="page-note">暂无可安装的插件</p>');
   }
@@ -192,9 +192,9 @@ window.createPluginsPage = function (app) {
       return '<label class="form-label" for="source-' + name + '">' + label + '</label>' +
         '<input class="form-control" id="source-' + name + '" name="' + name + '" autocomplete="off" placeholder="' + esc(example) + '">';
     };
-    dialog('添加安装来源', field('id', '标识（和安装包里的一致）', 'my-plugin') + field('name', '名称', '我的插件') + field('version', '版本', '1.0.0') +
-      field('url', '下载地址（https 网址或本机完整路径）', 'https://…/package.zip') + field('sha256', '安装包的 SHA-256', '64 位十六进制') +
-      field('description', '说明（可不填）', ''), {
+    dialog('添加安装来源', field('id', '标识（与安装包一致）', 'my-plugin') + field('name', '名称', '我的插件') + field('version', '版本', '1.0.0') +
+      field('url', '下载地址（https 网址或本机完整路径）', 'https://…/package.zip') + field('sha256', 'SHA-256 校验值', '64 位十六进制') +
+      field('description', '说明（选填）', ''), {
       label: '添加',
       run: async function () {
         const body = {};

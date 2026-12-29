@@ -164,7 +164,7 @@ def parse_manifest(folder, schema=None):
     except ManifestError as err:
         plugin.state, plugin.error = "invalid", str(err)
     except (OSError, ValueError, TypeError, KeyError, RecursionError):
-        plugin.state, plugin.error = "invalid", "说明文件读不出来"
+        plugin.state, plugin.error = "invalid", "无法读取说明文件"
     return plugin
 
 
@@ -180,7 +180,7 @@ def _load(plugin, data, schema):
     if type(version) is int and version != API_VERSION:
         # Only the plain facts are taken, enough to say so where its pages would have been. Nothing is loaded.
         plugin.api_version, plugin.state = version, "incompatible"
-        plugin.error = f"它用的接口版本是 {version}，这个中控台支持 {API_VERSION}"
+        plugin.error = f"插件接口版本为 {version}，当前中控台仅支持 {API_VERSION}"
         for page in data.get("pages") if isinstance(data.get("pages"), list) else []:
             if (isinstance(page, dict) and isinstance(page.get("id"), str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", page["id"])
                     and isinstance(page.get("title"), str) and 0 < len(page["title"]) <= 20 and safe_icon(page.get("icon"))
@@ -282,7 +282,7 @@ def read_token(plugin):
             token = path.read_text(encoding="utf-8-sig").strip()
         except (OSError, UnicodeError):
             _tokens.pop(path, None)
-            raise PluginError("还没启动过（读不到它的令牌文件）") from None
+            raise PluginError("尚未启动（找不到令牌文件）") from None
         if not token or len(token) > 4000 or not token.isascii() or not token.isprintable():
             raise PluginError("令牌文件内容不对")
         _tokens[path] = stamp, token
@@ -378,7 +378,7 @@ def _exchange(pool, address, method, path, payload, token, timeout):
         except (OSError, http.client.HTTPException) as error:
             # Never replay a POST whose effects may already have taken place.
             if not reused or attempt or method != "GET" or isinstance(error, socket.timeout):
-                raise PluginError("没启动（连不上它的本机端口）") from None
+                raise PluginError("未启动（无法连接本机端口）") from None
         finally:
             if keep:
                 pool.put(address, conn)
@@ -412,17 +412,17 @@ def _request(plugin, method, path, body, timeout, pool, raw_reply):
     payload = json.dumps(body, ensure_ascii=False).encode("utf-8") if method == "POST" else None
     status, raw = _exchange(pool, address, method, path, payload, token, timeout)
     if status in (401, 403):
-        raise PluginError("令牌对不上，重启它再试")
+        raise PluginError("令牌不匹配，请重启插件后重试")
     if len(raw) > REPLY_LIMIT:
-        raise PluginError("它的回复太大")
+        raise PluginError("插件响应内容过大")
     try:
         text = raw.decode("utf-8")
         value = json.loads(text, parse_constant=_invalid_constant)
         leaked = _contains_token(text, token)
     except (UnicodeError, ValueError, RecursionError):
-        raise PluginError("它的回复读不懂") from None
+        raise PluginError("无法解析插件响应") from None
     if leaked:
-        raise PluginError("它的回复里带着令牌，已拦下")
+        raise PluginError("插件响应包含令牌，已拦截")
     return status, raw if raw_reply else value
 
 
@@ -436,7 +436,7 @@ def agent_accounts(status, value):
     text = lambda value, limit: " ".join(value.split())[:limit] if isinstance(value, str) else ""
     rows = value.get("accounts") if status == 200 and isinstance(value, dict) else None
     if not isinstance(rows, list):
-        raise PluginError("给的账号名单读不懂")
+        raise PluginError("无法解析账号列表")
     accounts = []
     for row in rows[:200]:
         if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"]:
@@ -465,9 +465,9 @@ def command_line(plugin, name):
     local = inside(plugin.folder, args[0])
     program = str(local) if local and local.is_file() else shutil.which(args[0])
     if not program:
-        raise ValueError(f"找不到它要运行的程序 {args[0]}")
+        raise ValueError(f"找不到可执行程序 {args[0]}")
     if program.rstrip(". ").lower().endswith((".bat", ".cmd")):
-        raise ValueError(f"{Path(program).name} 是批处理，运行它要经过命令行解释器，中控台不运行")
+        raise ValueError(f"不支持直接运行批处理文件 {Path(program).name}")
     return [program, *args[1:]]
 
 
@@ -528,7 +528,7 @@ class Registry:
             usable = {name for p in active.values() if p.state == "ok"
                       for name in (p.id, *p.replaces, *(page.get("slot") for page in p.pages))}
             if plugin.extends and not plugin.pages and not usable.intersection(plugin.extends):
-                plugin.state, plugin.error = "disabled", "它扩展的页面没启用"
+                plugin.state, plugin.error = "disabled", "关联的扩展页面未启用"
                 del active[ident]
         order = lambda p: (min((page["order"] for page in p.pages), default=1 << 30), p.id)
         ranked = sorted(active.values(), key=order)
@@ -615,7 +615,7 @@ class Registry:
     def _call(self, ident, method, path, body, timeout, raw_reply):
         plugin = self.get(ident)
         if not plugin or plugin.state != "ok" or not plugin.remote:
-            raise PluginError("没有这个插件的数据接口")
+            raise PluginError("该插件无数据接口")
         seconds = timeout or declared_seconds(plugin, path) or CALL_SECONDS
         if raw_reply:
             return _request(plugin, method, path, body, seconds, self._connections, True)
@@ -632,7 +632,7 @@ class Registry:
             return cached[1]
         try:
             status, _ = self.call(ident, "GET", plugin.manage.get("health", {}).get("path", "/health"), timeout=1.5)
-            result = ("ok", "") if status == 200 else ("stopped", f"健康检查没通过（HTTP {status}）")
+            result = ("ok", "") if status == 200 else ("stopped", f"健康检查失败（HTTP {status}）")
         except PluginError as err:
             result = ("stopped", str(err))
         self._health[ident] = (time.monotonic(), result)
@@ -663,7 +663,7 @@ class Registry:
         plugin = self.get(ident)
         args = command_line(plugin, "start") if plugin and plugin.state == "ok" else None
         if not args:
-            raise ValueError("这个插件没有提供启动方式")
+            raise ValueError("该插件未提供启动命令")
         self.started[plugin.id] = launch(plugin, args, "start", how=how, popen=popen)
         self.forget_health(plugin.id)
         return {"ok": True}
@@ -695,7 +695,7 @@ class Registry:
         path = plugin.todo.get("path", "/todo")
         status, value = self.call(ident, "GET", path, timeout=declared_seconds(plugin, path) or 5)
         if status != 200 or not isinstance(value, dict) or not isinstance(value.get("items"), list):
-            raise PluginError("待处理的回复格式不对")
+            raise PluginError("待处理响应格式无效")
         if problems is not None and isinstance(value.get("message"), str) and value["message"]:
             problems.append(value["message"][:300])
         items = []
@@ -723,7 +723,7 @@ class Registry:
         plugin = self.get(ident)
         status, value = self.call(ident, "GET", plugin.alerts.get("path", "/alerts"), timeout=3)
         if status != 200 or not isinstance(value, dict):
-            raise PluginError("提醒的回复格式不对")
+            raise PluginError("提醒响应格式无效")
         mine = {page["id"] for page in plugin.pages}
         pages = {}
         for page, row in (value.get("pages") if isinstance(value.get("pages"), dict) else {}).items():
@@ -774,8 +774,8 @@ class Registry:
 
     def describe(self):
         """Rows for the plugin page."""
-        texts = {"ok": "运行中", "stopped": "没启动", "disabled": "已停用", "incompatible": "版本不兼容",
-                 "invalid": "说明有错"}
+        texts = {"ok": "运行中", "stopped": "未启动", "disabled": "已停用", "incompatible": "版本不兼容",
+                 "invalid": "说明有误"}
         with self._lock:
             listed, active = list(self.listed), dict(self._active)
         rows = []

@@ -12,7 +12,7 @@ window.createTodoPage = function (app) {
 
   // 插件不带页面脚本也能上报：按标题、说明和可复制的命令显示。
   const GENERIC = {
-    label: function (item) { return esc(item.label || '要你处理'); },
+    label: function (item) { return esc(item.label || '待处理'); },
     body: function (item) {
       const buttons = (item.command ? button('copy', item, '复制命令') : '') +
         (item.task && app.canOpenTask && app.canOpenTask() ? button('task', item, '查看任务') : '');
@@ -51,7 +51,7 @@ window.createTodoPage = function (app) {
       return card(item);
     } catch (err) {
       console.error(err);
-      return '<article class="todo-card"><h2 class="inspector-title">' + esc(item.title) + '</h2><p class="bad">这一条显示不出来。</p></article>';
+      return '<article class="todo-card"><h2 class="inspector-title">' + esc(item.title) + '</h2><p class="bad">此条目无法显示。</p></article>';
     }
   }
 
@@ -59,7 +59,7 @@ window.createTodoPage = function (app) {
     const view = $('view-todo');
     if (!view.querySelector('#todoList')) view.innerHTML = '<div id="todoTop"></div><div id="todoList"></div>';
     paint($('todoTop'), (state.error ? notice(state.error, '', true) : '') +
-      (!state.items.length && !state.error ? '<div class="empty-state"><h3>' + (state.loaded ? '没有要你处理的事' : '正在读取…') + '</h3></div>' : ''));
+      (!state.items.length && !state.error ? '<div class="empty-state"><h3>' + (state.loaded ? '暂无待处理事项' : '正在读取…') + '</h3></div>' : ''));
     paintList($('todoList'), state.items.map(function (item) { return { key: item.id, html: safeCard(item) }; }));
   }
 
@@ -74,7 +74,7 @@ window.createTodoPage = function (app) {
       state.error = data.message || '';
     } catch (_) {
       state.failed = true;
-      state.error = '读取失败，稍后自动再试。';
+      state.error = '读取失败，稍后自动重试。';
     }
     state.loaded = true;
     render();
@@ -91,8 +91,8 @@ window.createTodoPage = function (app) {
     return {
       title: '待处理',
       pill: { tone: state.failed ? 'stale' : !state.loaded ? 'loading' : '',
-        text: state.failed ? '读取失败' : !state.loaded ? '正在读取…' : state.items.length ? state.items.length + ' 件事要你处理' : '都处理完了' },
-      actions: '<button type="button" class="btn btn-secondary" id="topRefreshTodoBtn" title="重新读取 (F5)"><span>刷新</span></button>'
+        text: state.failed ? '读取失败' : !state.loaded ? '正在读取…' : state.items.length ? state.items.length + ' 项待处理' : '暂无待处理事项' },
+      actions: '<button type="button" class="btn btn-secondary" id="topRefreshTodoBtn" title="快捷键 F5"><span>刷新</span></button>'
     };
   }
 

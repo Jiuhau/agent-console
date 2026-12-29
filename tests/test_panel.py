@@ -326,7 +326,7 @@ class DesktopAcceptance(unittest.TestCase):
             code, done = self.turning(view, lambda: cli("plugin", "install", str(path)))
             self.assertEqual((code, done["changed"], done["next"]), (0, True, []), done)
             self.assertEqual((view.plugins.get("demo").version, view.installer.last["seq"]), ("1", 1))  # done in here, not over there
-            self.assertIn(("plugins", {"message": "「示例」装好了"}), events)
+            self.assertIn(("plugins", {"message": "「示例」已安装"}), events)
             self.assertTrue(cli("plugin", "list")[1]["running"])
             self.assertTrue(self.turning(view, lambda: cli("plugin", "remove", "demo"))[1]["changed"])
             self.assertIsNone(view.plugins.get("demo"))

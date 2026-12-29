@@ -237,7 +237,7 @@ class Lifecycle(Case):
         self.assertFalse((kept / "service.py").exists())
         self.assertEqual(self.trace()[-1], "uninstall:2.0.0:1")
 
-        self.assertIn("上次卸载保留的数据会带回来", " ".join(installer.plan("demo", "install")["lines"]))
+        self.assertIn("将恢复上次卸载保留的数据", " ".join(installer.plan("demo", "install")["lines"]))
         self.assertTrue(self.do(installer, "install")["ok"])
         self.assertEqual((target / "data/settings.txt").read_text(), "mine")
         self.assertFalse(kept.exists())
@@ -311,7 +311,7 @@ class Lifecycle(Case):
         (target / "plugin.json").write_text(json.dumps({"id": "demo", "name": "n", "version": "0.1", "apiVersion": 1,
                                                         "manage": {"uninstall": {"command": [sys.executable, "-B", "setup.py"]}}}))
         installer = self.installer()
-        self.assertIn("中控台不删", " ".join(installer.plan("demo", "uninstall")["lines"]))
+        self.assertIn("非中控台安装", " ".join(installer.plan("demo", "uninstall")["lines"]))
         self.assertTrue(self.do(installer, "uninstall")["ok"])
         self.assertEqual(self.trace(), ["uninstall:own:1"])
         self.assertTrue((target / "plugin.json").exists())
@@ -324,14 +324,14 @@ class Failures(Case):
         installer = self.installer()
         result = self.do(installer, "install")
         self.assertFalse(result["ok"])
-        self.assertIn("校验值对不上", result["message"])
+        self.assertIn("SHA-256 校验不匹配", result["message"])
         self.assert_nothing_installed(installer)
         self.assertEqual(self.trace(), [])
 
     def test_wrong_package_contents_are_refused(self):
-        cases = {"带启动命令却没带停止命令": {"manage": {"start": {"command": ["x"]}}},
-                 "清单写的是": {"id": "other"},
-                 "说明用不了": {"surprise": 1}}
+        cases = {"缺少停止命令": {"manage": {"start": {"command": ["x"]}}},
+                 "不一致": {"id": "other"},
+                 "说明文件无效": {"surprise": 1}}
         for words, change in cases.items():
             with self.subTest(words):
                 self.package(manifest=change)
@@ -347,7 +347,7 @@ class Failures(Case):
         installer.health_seconds = 2
         result = self.do(installer, "install")
         self.assertFalse(result["ok"])
-        self.assertIn("健康检查没过", result["message"])
+        self.assertIn("健康检查失败", result["message"])
         self.assert_nothing_installed(installer)
         self.assertIsNone(self.version_running())
         self.assertEqual(self.trace(), ["install:1.0.0:1", "uninstall:1.0.0:1"])
@@ -370,7 +370,7 @@ class Failures(Case):
         installer.health_seconds = 2
         result = self.do(installer, "update")
         self.assertFalse(result["ok"])
-        self.assertIn("已经恢复原样", result["message"])
+        self.assertIn("已恢复原状", result["message"])
         self.assertEqual({k: v for k, v in panel_install.snapshot(target).items() if not k.startswith("run/")}, before)
         self.assertEqual(self.version_running(), "1.0.0")
         self.assertEqual(installer.overview()["managed"]["demo"]["version"], "1.0.0")
@@ -396,7 +396,7 @@ class Failures(Case):
         locked.write_text("x")
         os.chmod(locked, stat.S_IREAD)
         result = self.do(installer, "uninstall")
-        self.assertIn("已经恢复原样", result["message"])
+        self.assertIn("已恢复原状", result["message"])
         self.assertEqual((locked.read_text(), installer.overview()["unfinished"]), ("x", ""))
 
     def test_what_the_uninstall_command_writes_is_kept_too(self):
@@ -438,7 +438,7 @@ class Failures(Case):
 
         installer._record = once
         result = self.do(installer, "install")
-        self.assertEqual((result["ok"], "装" in result["message"], "恢复原样" in result["message"]), (True, True, False))
+        self.assertEqual((result["ok"], "装" in result["message"], "恢复原状" in result["message"]), (True, True, False))
         self.assertEqual(installer.overview()["managed"]["demo"]["version"], "1.0.0")
 
     def test_batch_files_are_not_run(self):
@@ -446,7 +446,7 @@ class Failures(Case):
         installer = self.installer()
         result = self.do(installer, "install")
         self.assertFalse(result["ok"])
-        self.assertIn("命令行解释器", result["message"])
+        self.assertIn("不支持直接运行批处理文件", result["message"])
         self.assert_nothing_installed(installer)
 
     def test_only_one_action_at_a_time(self):
@@ -483,7 +483,7 @@ class Failures(Case):
             for thread in threads:
                 thread.join(30)
             self.assertEqual(len(clicks), 3)
-            self.assertTrue(all("正在做另一个" in c for c in clicks), clicks)
+            self.assertTrue(all("已有安装任务正在执行" in c for c in clicks), clicks)
             self.assertEqual(installer.overview()["busy"]["id"], "demo")
             with self.assertRaises(InstallError):
                 installer.plan("second", "install")
@@ -523,11 +523,11 @@ class FromAFile(Case):
         plan, done = self.choose(installer, first)
         self.assertEqual((plan["action"], plan["title"], done["ok"]), ("install", "安装「示例管家」", True), done["message"])
         self.assertIn(first, plan["lines"][0])
-        with self.assertRaisesRegex(InstallError, "已经装着"):
+        with self.assertRaisesRegex(InstallError, "已安装"):
             installer.plan_file(first)
         self.assertEqual(self.choose(installer, self.loose("1.10.0", service=False))[0]["action"], "update")
         plan, done = self.choose(installer, first)
-        self.assertIn("1.10.0 → 1.0.0（比现在的旧）", plan["lines"][0])
+        self.assertIn("1.10.0 → 1.0.0（低于当前版本）", plan["lines"][0])
         self.assertEqual((done["ok"], installer.overview()["managed"]["demo"]["version"]), (True, "1.0.0"))
 
     def test_the_same_version_with_other_contents_is_refused_and_damage_is_put_right(self):
@@ -537,9 +537,9 @@ class FromAFile(Case):
         file = self.folder / "demo/ui.txt"
         file.unlink()
         plan, done = self.choose(installer, path)
-        self.assertIn("缺了或被改过的文件补回来", plan["lines"][0])
+        self.assertIn("修复缺失或被修改的文件", plan["lines"][0])
         self.assertEqual((done["ok"], file.read_text()), (True, "as shipped"))
-        with self.assertRaisesRegex(InstallError, "换一个版本号"):
+        with self.assertRaisesRegex(InstallError, "更换版本号"):
             installer.plan_file(self.loose(service=False, files={"ui.txt": "another build"}))
 
     def test_a_spoiled_program_file_becomes_the_one_in_the_package_again(self):
@@ -602,7 +602,7 @@ class FromAFile(Case):
         odd = self.home / "odd.zip"
         with zipfile.ZipFile(odd, "w") as out:
             out.writestr("plugin.json", '{"id": "../x", "name": "n", "version": "1"}')
-        for path, words in ((plain, "不是插件安装包"), (text, "打不开"), (odd, "没写对"), (self.home / "none.zip", "读不到"), ("x.zip", "完整路径"),
+        for path, words in ((plain, "不是有效的插件安装包"), (text, "无法打开安装包"), (odd, "缺失或格式错误"), (self.home / "none.zip", "无法读取安装包"), ("x.zip", "完整路径"),
                             ("\\\\server\\share\\x.zip", "完整路径")):
             with self.subTest(words), self.assertRaisesRegex(InstallError, words):
                 installer.plan_file(str(path))
@@ -622,7 +622,7 @@ class FromAFile(Case):
                 installer = self.installer()
                 with self.assertRaises(InstallError) as refused:
                     installer.plan_file(path)
-                for words in ("「手工的」（demo）", str(target), "不覆盖", "plugin remove demo", "再选一次"):
+                for words in ("「手工的」（demo）", str(target), "不会覆盖", "plugin remove demo", "重新选择"):
                     self.assertIn(words, str(refused.exception))
                 self.assertTrue(installer.overview()["managed"]["demo"]["canUninstall"])
                 done = self.do(installer, "uninstall")
@@ -632,7 +632,7 @@ class FromAFile(Case):
 
     def test_one_by_hand_that_takes_no_command_is_to_be_moved_away(self):
         self.by_hand("demo")
-        with self.assertRaisesRegex(InstallError, "没带卸载命令.*挪走"):
+        with self.assertRaisesRegex(InstallError, "未提供卸载命令.*移走目录"):
             self.installer().plan_file(self.loose(service=False))
 
     def test_one_by_hand_that_cannot_be_stopped_is_left_to_its_own_command(self):
@@ -648,7 +648,7 @@ class FromAFile(Case):
         installer = self.installer()
         done = self.do(installer, "uninstall")
         self.assertTrue(done["ok"], done["message"])
-        self.assertIn("先把这个文件夹挪走", done["message"])
+        self.assertIn("请先移走该目录", done["message"])
         self.assertEqual((self.trace()[-1], self.version_running()), ("uninstall:1.0.0:1", "1.0.0"))
 
     def test_what_its_commands_say_to_the_user_comes_back(self):
@@ -707,7 +707,7 @@ sys.exit(0 if os.path.exists("fine") else 1)
     def test_a_program_that_ends_at_once_says_why_as_well(self):
         path = self.loose(files={"service.py": "raise SystemExit('端口 1 被占着')"})
         done = self.choose(self.installer(), path)[1]
-        self.assertEqual((done["ok"], "启动后就退出了" in done["message"], done["output"]), (False, True, ["端口 1 被占着"]), done)
+        self.assertEqual((done["ok"], "启动后立即退出" in done["message"], done["output"]), (False, True, ["端口 1 被占着"]), done)
 
 
 class CommandLine(Case):
@@ -791,7 +791,7 @@ class CommandLine(Case):
         self.assertTrue(self.do(installer, "install")["ok"])
         elsewhere = self.home / "another console/plugins/demo"
         shutil.copytree(self.folder / "demo", elsewhere)
-        with self.assertRaisesRegex(InstallError, "不在这份设置的插件目录里"):
+        with self.assertRaisesRegex(InstallError, "不在当前设置的插件目录内"):
             installer._run(parse_manifest(elsewhere), "stop", "停止", check=False)
         self.assertEqual(self.version_running(), "1.0.0")
 
@@ -828,11 +828,11 @@ class CommandLine(Case):
         kernel.CreateFileW.restype, kernel.CloseHandle.argtypes = ctypes.c_void_p, [ctypes.c_void_p]
         handle = kernel.CreateFileW(str(file), 0x80000000, 0, None, 3, 0, None)  # nobody else may open it
         try:
-            refused("读不出来")
+            refused("无法读取")
         finally:
             kernel.CloseHandle(handle)
         file.write_bytes(bytes(len(whole)))
-        refused("坏了")
+        refused("已损坏")
         file.write_bytes(whole)
         self.assertEqual(self.run_cli("plugin", "remove", "demo")[0], 0)
 
@@ -844,12 +844,12 @@ class CommandLine(Case):
         said = []
         installer.tell = said.append
         self.assertTrue(self.do(installer, "uninstall")["ok"])
-        self.assertIn("「示例管家」运行它的卸载命令", said)
-        self.assertGreaterEqual(said.count("还在等「示例管家」的卸载命令，最多还要等 2 分钟"), 2, said)
+        self.assertIn("「示例管家」执行卸载命令", said)
+        self.assertGreaterEqual(said.count("正在等待「示例管家」卸载命令完成（最多剩余 2 分钟）"), 2, said)
         installer.command_seconds = 1
         self.assertTrue(self.do(installer, "install")["ok"])
         done = self.do(installer, "uninstall")
-        self.assertEqual((done["ok"], "跑太久" in done["message"], "「示例管家」没做成，恢复原样" in said), (False, True, True), done)
+        self.assertEqual((done["ok"], "超时" in done["message"], "「示例管家」操作失败，正在恢复原状" in said), (False, True, True), done)
 
     def test_it_waits_for_nobody_while_another_action_is_under_way(self):
         path = self.package(service=False)
@@ -859,7 +859,7 @@ class CommandLine(Case):
             code, done = self.run_cli("plugin", "install", path)
         finally:
             installer._release()
-        self.assertEqual((code, "正在做另一个安装操作" in done["message"]), (1, True), done)
+        self.assertEqual((code, "已有安装任务正在执行" in done["message"]), (1, True), done)
 
 
 # Runs one action in its own process and dies at the named point, like a console that was closed.
@@ -904,8 +904,8 @@ class ClosedHalfWay(Case):
 
     def reopen(self):
         installer = self.installer()
-        self.assertIn("没做完", installer.overview()["unfinished"])
-        with self.assertRaisesRegex(InstallError, "没做完"):
+        self.assertIn("未完成", installer.overview()["unfinished"])
+        with self.assertRaisesRegex(InstallError, "未完成"):
             installer.plan("demo", "install")
         result = installer.recover(wait=True)
         self.assertTrue(result["ok"], result["message"])
@@ -958,9 +958,9 @@ class ClosedHalfWay(Case):
         installer._stop(installer.registry.get("demo"))  # so that the first command is the slow one of the new version
         with patch.object(installer, "_stop", wraps=installer._stop) as stop:
             stop.side_effect = lambda plugin: None if plugin.version == "1.0.0" else DEFAULT
-            with self.journal_open_elsewhere(installer, 1000, until="恢复原样") as begun:
+            with self.journal_open_elsewhere(installer, 1000, until="恢复原状") as begun:
                 done = self.do(installer, "update")
-        self.assertEqual((done["ok"], "拒绝访问" in done["message"], "已经恢复原样" in done["message"]), (False, True, True), done)
+        self.assertEqual((done["ok"], "拒绝访问" in done["message"], "已恢复原状" in done["message"]), (False, True, True), done)
         self.assertIsNotNone(begun[0].poll())
         self.assertEqual(((self.folder / "demo/release.txt").read_text(), installer.pending()), ("1.0.0", False))
 
@@ -971,7 +971,7 @@ class ClosedHalfWay(Case):
             stop.side_effect = lambda plugin: None if plugin.version == "1.0.0" else DEFAULT
             with self.journal_open_elsewhere(installer, 1000) as begun:
                 done = self.do(installer, "update")
-        self.assertEqual((done["ok"], "恢复也没做完" in done["message"]), (False, True), done)
+        self.assertEqual((done["ok"], "恢复未完成" in done["message"]), (False, True), done)
         self.assertEqual([process.poll() is None for process in begun], [False] * len(begun))
         self.assertIn(self.folder / "demo", installer.held())  # neither the old nor the new one: nobody is to use it
         self.assertEqual(self.reopen().registry.scan().get("demo").version, "1.0.0")
@@ -987,7 +987,7 @@ class ClosedHalfWay(Case):
             write(path, value)
         with patch.object(panel_install, "write_json", refusing), patch.object(panel_install, "PATIENCE", 0.2):
             done = self.do(installer, "update")
-        self.assertEqual((done["ok"], "已经恢复原样" in done["message"], self.version_running()), (False, True, "1.0.0"), done)
+        self.assertEqual((done["ok"], "已恢复原状" in done["message"], self.version_running()), (False, True, "1.0.0"), done)
 
     def test_a_journal_that_cannot_be_read_just_now_is_not_taken_for_none(self):
         self.package()
@@ -1005,7 +1005,7 @@ class ClosedHalfWay(Case):
                 raise PermissionError(13, "拒绝访问")
             return read(path, *args, **options)
         with patch.object(Path, "read_text", in_use), patch.object(panel_install, "PATIENCE", 1):
-            self.assertEqual(installer._recover(), (False, "已经恢复原样"))
+            self.assertEqual(installer._recover(), (False, "已恢复原状"))
         self.assertFalse((self.folder / ".install/journal.bad.json").exists())
         self.assert_nothing_installed(self.installer())
 
@@ -1027,7 +1027,7 @@ class ClosedHalfWay(Case):
             done = installer.recover(wait=True)
         self.assertEqual((done["ok"], "还被占用" in done["message"], installer.pending()), (False, True, True), done)
         self.assertEqual((self.folder / ".install/backup/demo/data/settings.txt").read_text(), "mine")
-        self.assertIn("原来的文件夹放回去了", installer.recover(wait=True)["message"])
+        self.assertIn("已恢复「demo」原目录", installer.recover(wait=True)["message"])
         self.assertEqual((data.read_text(), installer.pending(), installer.registry.scan().get("demo").version), ("mine", False, "1.0.0"))
         for action in ("update", "uninstall", "install"):
             done = self.do(installer, action)
@@ -1055,7 +1055,7 @@ class ClosedHalfWay(Case):
         self.crash("removing", "uninstall")
         self.assertFalse((self.folder / "demo").exists())
         self.spoil_journal()
-        self.assertIn("放回去了", self.installer().recover(wait=True)["message"])
+        self.assertIn("已恢复", self.installer().recover(wait=True)["message"])
         self.assertEqual((self.folder / "demo/data/x.txt").read_text(), "mine")
 
     def test_data_that_is_only_among_what_was_kept_outlives_an_update(self):
@@ -1177,11 +1177,11 @@ class Unpacking(Case):
     def test_no_manifest_and_not_a_zip(self):
         junk = self.home / "junk.zip"
         junk.write_bytes(b"not a zip")
-        with self.assertRaisesRegex(InstallError, "打不开"):
+        with self.assertRaisesRegex(InstallError, "无法打开安装包"):
             unpack(junk, self.home / "a")
         with zipfile.ZipFile(junk, "w") as out:
             out.writestr("readme.txt", "x")
-        with self.assertRaisesRegex(InstallError, "没有"):
+        with self.assertRaisesRegex(InstallError, "缺少"):
             unpack(junk, self.home / "b")
 
 
@@ -1300,11 +1300,11 @@ class MadeUpDownloadAddress(Case):
         for good in ("/package.zip", "/to/same"):
             fetch("https", base + good, out, digest, context=self.trust, proxies={})
             self.assertEqual(out.read_bytes(), body)
-        for url, words in (("/to/http", "不是 https"), ("/to/file", "HTTP 302"), ("/to/ftp", "不是 https"),
+        for url, words in (("/to/http", "非 HTTPS"), ("/to/file", "HTTP 302"), ("/to/ftp", "非 HTTPS"),
                            ("/cut", "下载中断"), ("/missing", "HTTP 404")):
             with self.subTest(url), self.assertRaisesRegex(InstallError, words):
                 fetch("https", base + url, out, digest, context=self.trust, proxies={})
-        with self.assertRaisesRegex(InstallError, "连不上"):
+        with self.assertRaisesRegex(InstallError, "无法连接"):
             fetch("https", base + "/package.zip", out, digest, proxies={})  # a certificate nobody vouches for
 
         installer = self.installer(context=self.trust)

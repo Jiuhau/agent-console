@@ -164,7 +164,7 @@ class States(Case):
         registry = self.registry()
         row = next(r for r in registry.page_data()["plugins"] if r["id"] == "demo")
         self.assertEqual((row["state"], row["canStart"]), ("stopped", True))
-        self.assertIn("没启动", row["reason"])
+        self.assertIn("未启动", row["reason"])
         calls = []
         registry.start("demo", popen=lambda args, **options: calls.append((args, options)))
         args, options = calls[0]
@@ -237,7 +237,7 @@ class Todo(Case):
         other.todo = {"items": "junk"}
         second = pending()
         self.assertEqual((second["ok"], len(second["items"]), fake.count), (True, 2, 2))
-        self.assertIn("待处理的回复格式不对", second["message"])
+        self.assertIn("待处理响应格式无效", second["message"])
 
     def test_a_plugin_can_say_why_part_of_its_list_is_missing(self):
         server = self.backend()
@@ -309,16 +309,16 @@ class Declared(Case):
         self.assertEqual(console._api_open_agent({"account": "a1", "text": "加一个", "about": "a1"}), {"ok": True})
         self.assertEqual(server.seen[-1], ("/agents/open", {"account": "a1", "text": "加一个", "about": "a1"}))
         server.missing = ("/agents/open",)
-        with self.assertRaisesRegex(ValueError, "没开成窗口"):
+        with self.assertRaisesRegex(ValueError, "打开窗口失败"):
             console._api_open_agent({"account": "a1", "text": "x"})
         server.accounts = None
-        self.assertIn("名单读不懂", console._api_agent_accounts()["error"])
+        self.assertIn("无法解析账号列表", console._api_agent_accounts()["error"])
 
     def test_add_agent_says_why_when_the_plugin_is_not_running(self):
         self.remote("anyone", provides={"addAgent": {}})
         answer = self.console(self.registry())._api_agent_accounts()
         self.assertEqual((answer["ok"], answer["accounts"]), (False, []))
-        self.assertIn("「示例」没启动", answer["error"])
+        self.assertIn("「示例」未启动", answer["error"])
 
     def test_the_first_in_navigation_order_does_it_and_the_other_is_told(self):
         for ident, order in (("alpha", 50), ("zeta", 10)):
@@ -368,7 +368,7 @@ class Declared(Case):
         server.missing = ("/again",)
         rows[1][2]()
         self.wait(lambda: len(console.calls) == 2)
-        self.assertEqual(console.calls[1], ("toast", "刷新没做成（HTTP 404）"))
+        self.assertEqual(console.calls[1], ("toast", "刷新失败（HTTP 404）"))
         self.assertEqual(self.console(self.registry(disabled={"one", "two"})).tray_items(), [])
 
     def test_sign_in_is_answered_by_the_plugin(self):

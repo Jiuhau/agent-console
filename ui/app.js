@@ -4,7 +4,7 @@
   'use strict';
 
   const TOKEN = new URLSearchParams(window.location.search).get('token') || '';
-  const STATE_WORDS = { stopped: '没启动', incompatible: '版本不兼容', missing: '没装' };
+  const STATE_WORDS = { stopped: '未启动', incompatible: '版本不兼容', missing: '未安装' };
   const POLL_PLUGINS_MS = 5000;
 
   // 后端写进页面的插件清单：有哪些页、谁扩展谁、谁提供什么、现在能不能用。还没装的管家也在里面，占着它那几页。
@@ -182,7 +182,7 @@
       await apiPost('/api/copy', { text: text });
       showToast(done);
     } catch (_) {
-      showToast('没复制成，请自己选中复制');
+      showToast('复制失败，请手动选中复制');
     }
   }
 
@@ -359,7 +359,7 @@
 
   // 外壳自己要用户看的事：哪个插件的接口起不来，哪个设置文件写错了。
   todo.kind('console', 'down', {
-    label: function () { return '接口没在跑'; },
+    label: function () { return '接口未运行'; },
     body: function (item) {
       return '<p>' + esc(item.text) + '</p><p>' + esc('启动记录：' + item.log) + '</p><div class="btn-row">' + todo.button('start', item, '启动', 'btn-primary') + '</div>';
     },
@@ -368,7 +368,7 @@
   todo.kind('console', 'settings', {
     label: function () { return '设置文件'; },
     body: function (item) { return '<p>' + esc(item.text) + '</p><div class="btn-row">' + todo.button('seen', item, '知道了') + '</div>'; },
-    request: function () { return { path: '/api/settings/seen', body: {}, done: '这条不再提醒' }; }
+    request: function () { return { path: '/api/settings/seen', body: {}, done: '已忽略此提醒' }; }
   });
 
   const guide = window.createGuidePage({
@@ -414,7 +414,7 @@
     const view = page && pane(page.id);
     if (!view || !view.insertAdjacentHTML || view.querySelector('[data-plugin-error="' + id + '"]')) return;
     view.insertAdjacentHTML('afterbegin', '<div class="alert-box visible plugin-error" role="alert" data-plugin-error="' + esc(id) + '"><span>' +
-      esc('「' + meta.name + '」出错了：' + failures[id] + '。其他页面照常用。') + '</span></div>');
+      esc('「' + meta.name + '」运行出错：' + failures[id] + '。其他页面不受影响。') + '</span></div>');
   }
 
   // 所有进插件的调用都走这里。
@@ -635,7 +635,7 @@
     if (registry.errors[meta.id]) fail(meta.id, new Error(registry.errors[meta.id]));
     const factory = registry.factories[meta.id];
     if (!factory) {
-      if ((meta.scripts || []).length && !failures[meta.id]) fail(meta.id, new Error('页面脚本没有登记'));
+      if ((meta.scripts || []).length && !failures[meta.id]) fail(meta.id, new Error('页面脚本未注册'));
       return false;
     }
     const instance = guard(meta.id, factory, [hostFor(meta)]);
@@ -674,7 +674,7 @@
         apiPost('/api/plugins/start', { id: page.plugin }).then(function (answer) {
           showToast(answer.message || '已发出启动命令');
         }, function (err) {
-          showToast(err.message || '没启动成');
+          showToast(err.message || '启动失败');
         }).then(function () {
           // 重画时内容没变就不动这个按钮，所以在这里放开，不等重画。
           button.disabled = false;
@@ -685,7 +685,7 @@
       els.contentScroll.appendChild(panel);
     }
     const missing = meta.state === 'missing';
-    const title = missing ? esc(guide.named('还没装', meta.name)) : '「' + esc(meta.name) + '」' + (meta.state === 'stopped' ? '的接口没在跑' : STATE_WORDS[meta.state] || '暂时用不了');
+    const title = missing ? esc(guide.named('未安装', meta.name)) : '「' + esc(meta.name) + '」' + (meta.state === 'stopped' ? '接口未运行' : STATE_WORDS[meta.state] || '暂不可用');
     const lines = missing ? [page.missing] : meta.state === 'stopped' ? stoppedLines(meta) : [meta.reason];
     paint(panel, '<div class="empty-state"><h3>' + title + '</h3>' + lines.map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') +
       (missing ? '<button type="button" class="btn btn-primary" data-plugin-get data-key="get">' + esc(guide.named('安装', meta.name)) + '</button>' : '') +
@@ -776,7 +776,7 @@
     const count = todo.state.count || 0;
     els.todoBellBtn.classList.toggle('has-todo', count > 0);
     els.todoBellBtn.classList.toggle('active', state.page === 'todo');
-    els.todoBellBtn.title = count > 0 ? count + ' 件事要你处理' : '待处理：都处理完了';
+    els.todoBellBtn.title = count > 0 ? count + ' 项待处理' : '暂无待处理事项';
     if (els.todoBellBadge) {
       els.todoBellBadge.textContent = count > 99 ? '99+' : String(count);
       els.todoBellBadge.style.display = count > 0 ? '' : 'none';

@@ -69,6 +69,6 @@ def evaluate(settings, registry, entries, signed_in, traced=traced):
 def skip(settings, entries, ident):
     """The user leaves out an optional step."""
     if not any(e["id"] == ident and e["setup"] and e["setup"].get("optional") for e in entries):
-        raise ValueError("这一步不能跳过")
+        raise ValueError("此步骤不可跳过")
     before = settings.guide().get("skipped")
     return settings.set_guide(skipped=before if before is True else sorted({*(before if isinstance(before, list) else []), ident}))

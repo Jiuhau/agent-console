@@ -55,7 +55,7 @@ def change(data_root, command, **what):
         done = ask_console(data_root, {"command": command, "package": what.get("package", ""), "id": what.get("ident", ""),
                                        "deleteData": what.get("delete_data", False)})
     except OSError:
-        return {"ok": False, "changed": False, "message": "中控台做到一半关掉了。再打开它，会先把没做完的恢复好；然后再来一次", "next": []}
+        return {"ok": False, "changed": False, "message": "中控台上次异常退出，请重新打开以完成恢复后重试", "next": []}
     except OtherConsole as err:
         return {"ok": False, "changed": False, "message": str(err), "next": []}
     if done is not None:
@@ -63,7 +63,7 @@ def change(data_root, command, **what):
     unreached = console_open(data_root)
     found, problem = installer(data_root)
     if problem:
-        return {"ok": False, "changed": False, "message": f"设置文件 {data_root / 'settings.json'} 用不了（{problem}），不知道插件该放哪。先改好它", "next": []}
+        return {"ok": False, "changed": False, "message": f"设置文件 {data_root / 'settings.json'} 无效（{problem}），无法确定插件目录，请先修复", "next": []}
     done = found.carry_out(command, **what)
     if done["changed"]:
         try:
@@ -72,7 +72,7 @@ def change(data_root, command, **what):
         except (OSError, OtherConsole):
             told = None
         if unreached and told is None:
-            done["next"] = [*done["next"], "下一步：开着的中控台接不上话（多半是旧版），在它的插件管理页点「刷新」，或退出重开"]
+            done["next"] = [*done["next"], "下一步：运行中的中控台无法通信（可能为旧版），请在插件管理页点击「刷新」或重启中控台"]
     return done
 
 
@@ -87,12 +87,12 @@ def listing(data_root):
              "reason": row["reason"], "managed": row["id"] in records and plugin.folder == found.folder / row["id"],
              "canRemove": managed.get(row["id"], {}).get("canUninstall", False), "folder": str(plugin.folder)}
             for row, plugin in zip(found.registry.describe()["plugins"], list(found.registry.listed))]
-    lines = [f"{row['name']}（{row['id']}）{row['version']}，{row['stateText']}" + ("" if row["managed"] else "，手工放进去的")
+    lines = [f"{row['name']}（{row['id']}）{row['version']}，{row['stateText']}" + ("" if row["managed"] else "（手动安装）")
              + (f"：{row['reason']}" if row["reason"] else "") for row in rows]
     if problem:
-        lines.append(f"设置文件用不了（{problem}），上面是默认插件目录里的")
+        lines.append(f"设置文件无效（{problem}），以上为默认插件目录内容")
     return {"ok": not problem, "version": VERSION, "running": console_open(data_root), "plugins": rows,
-            "message": "\n".join(lines or ["没有装插件"])}
+            "message": "\n".join(lines or ["未安装插件"])}
 
 
 def main(argv=None):

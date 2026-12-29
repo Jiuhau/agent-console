@@ -36,12 +36,12 @@ def by_hand(found):
 def why_not_data(data_root):
     """Why the settings folder is not deleted whole, or ""."""
     if not data_root.exists():
-        return f"{data_root} 本来就不在"
+        return f"{data_root} 不存在"
     if os.path.isjunction(data_root) or data_root.is_symlink():
         return ""  # only the link itself goes
     root = str(data_root.resolve()).casefold().rstrip("\\") + "\\"
     if not (data_root / MARK).is_file() or (str(APP_ROOT).casefold() + "\\").startswith(root):
-        return f"{data_root} 在安装前就有别的内容，或者包着安装目录，不自动删。确认后请自己删"
+        return f"{data_root} 在安装前已包含其他内容，或包含安装目录，不自动删除。确认后请手动删除"
     return ""
 
 
@@ -53,23 +53,23 @@ def plan(data_root, remove_data, skip_plugins):
     found, _ = installer(data_root)
     records = found._records()
     if records and skip_plugins:
-        print(f"插件不动（-SkipPlugins）：{'、'.join(sorted(records))}。它们的程序会留在电脑上。")
+        print(f"插件保留（-SkipPlugins）：{'、'.join(sorted(records))}，其程序将留在电脑上。")
     for ident in sorted(records) if not skip_plugins else []:
         plugin = found._external(ident)
         what = [word for word, name in (("停止", "stop"), ("卸载", "uninstall")) if plugin and plugin.manage.get(name)]
-        print(f"插件「{plugin.name if plugin else ident}」：" + (f"运行它的{'、'.join(what)}命令，" if what else "") + "删掉装进去的文件。"
-              + ("它的数据也删。" if remove_data else "它的数据留着，以后重装会带回来。"))
+        print(f"插件「{plugin.name if plugin else ident}」：" + (f"执行{'、'.join(what)}命令，" if what else "") + "删除插件文件。"
+              + ("同时删除数据。" if remove_data else "保留数据，重装时自动恢复。"))
     for plugin in by_hand(found):
-        print(f"插件「{plugin.name}」是手工放进去的（{plugin.folder}），" + ("停掉它，文件随设置目录一起删；" if remove_data and not why_not_data(data_root) else "不动它；")
-              + ("它自己的卸载命令不会跑，要跑就先在插件管理页点它的「卸载」。" if plugin.manage.get("uninstall") else "它没带卸载命令。"))
+        print(f"插件「{plugin.name}」为手动安装（{plugin.folder}），" + ("将停止插件并随设置目录删除；" if remove_data and not why_not_data(data_root) else "不予改动；")
+              + ("不会执行其卸载命令，如需卸载请先在插件管理页点击「卸载」。" if plugin.manage.get("uninstall") else "未提供卸载命令。"))
     if not remove_data:
-        print(f"设置和缓存留在 {data_root}。要一起删，加 -RemoveData。")
+        print(f"保留设置与缓存目录：{data_root}。如需一并删除请加 -RemoveData。")
     elif why := why_not_data(data_root):
         print(why + "。")
     elif os.path.isjunction(data_root) or data_root.is_symlink():
-        print(f"设置目录 {data_root} 是个联接，只删联接，{os.path.realpath(data_root)} 里的东西不动。")
+        print(f"设置目录 {data_root} 是联接，仅删除联接本身，不改动 {os.path.realpath(data_root)}。")
     else:
-        print(f"删掉设置和缓存：{data_root}")
+        print(f"删除设置与缓存：{data_root}")
         for link in links(data_root):
             print(f"  {link} 是联接，只删联接，它指向的内容不动。")
     return 0
@@ -78,7 +78,7 @@ def plan(data_root, remove_data, skip_plugins):
 def remove_plugins(data_root, delete_data):
     found, problem = installer(data_root)
     if problem:
-        print(f"设置文件 settings.json 用不了（{problem}），不知道插件装在哪。")
+        print(f"设置文件 settings.json 无效（{problem}），无法确定插件目录。")
         return 1
     found.tell = lambda text: print(text, flush=True)  # with the console closed there is no page to look at
     failed = False
@@ -98,22 +98,22 @@ def remove_data(data_root):
         for plugin in by_hand(found):  # it runs in there, and would hold on to its folder
             try:
                 if args := command_line(plugin, "stop"):
-                    print(f"停掉手工放进去的插件「{plugin.name}」，最多等 {STOP_SECONDS} 秒。", flush=True)
+                    print(f"正在停止手动安装的插件「{plugin.name}」（最多等待 {STOP_SECONDS} 秒）。", flush=True)
                     process = launch(plugin, args, "stop")
                     try:
                         process.wait(STOP_SECONDS)
                     except subprocess.TimeoutExpired:
                         kill_tree(process.pid)  # whatever it is waiting for; the folder tells whether that matters
-                        print(f"插件「{plugin.name}」的停止命令 {STOP_SECONDS} 秒还没跑完，不等了，已结束它。", flush=True)
+                        print(f"插件「{plugin.name}」停止命令超时（{STOP_SECONDS} 秒），已强制结束。", flush=True)
             except (OSError, ValueError):
-                print(f"插件「{plugin.name}」没停下来。")
+                print(f"插件「{plugin.name}」未能停止。")
     try:
         remove_tree(data_root, seconds=10)  # programs just stopped need a moment to let go
-        print(f"删掉了设置和缓存：{data_root}")
+        print(f"已删除设置与缓存：{data_root}")
         return 0
     except OSError as err:
         last = err.filename or data_root
-    print(f"设置目录没删干净：{last} 还被占用。关掉用着它的程序，再手动删 {data_root}。")
+    print(f"设置目录未能完全删除：{last} 仍被占用。关闭相关程序后请手动删除 {data_root}。")
     return 1
 
 
@@ -122,7 +122,7 @@ def left(data_root):
     found, _ = installer(data_root)
     rows = listed(found.sources()[0].values())
     if rows:
-        print("还有这些会自己启动，是各家主程序的，中控台没动。不要了就用那一家自己的卸载程序；它已经不在了，再用后面这条命令删：")
+        print("以下自启项属于各主程序，中控台未改动。如需移除请使用原程序卸载，若原程序已不存在可执行：")
     for entry, kind, name, _ in rows:
         print(f"  「{entry['name']}」的{'开机启动项' if kind == 'run' else '计划任务'} {name}：{how_to_remove(kind, name)}")
     return 0
