@@ -251,6 +251,48 @@ class DesktopAcceptance(unittest.TestCase):
             self.root.update_idletasks()
             self.assertEqual(self.root.geometry(), before)
 
+    def test_the_size_the_user_leaves_is_kept_without_closing_and_comes_back(self):
+        def settle(ready, seconds=4):
+            until = time.monotonic() + seconds
+            while not ready() and time.monotonic() < until:
+                self.root.update()
+                time.sleep(.01)
+            return ready()
+        saved = lambda: Settings(self.state).window_size()
+        l, t, r, b = panel.work_area()
+        wide, tall = r - l - 120, b - t - 100  # nearly the whole screen: more than a new console would take
+        with patch.object(panel, "SIZE_SETTLE_MS", 120):
+            view = self.make_panel()
+            self.root.deiconify()
+            opened = view.opened_size
+            settle(lambda: "position" in Settings(self.state).value)
+            self.assertIsNone(saved())  # the size it opened with is nobody's choice
+            self.root.geometry(f"{wide}x{tall}+{l + 20}+{t + 10}")
+            self.assertTrue(settle(lambda: saved() == (wide, tall)), saved())  # still open: a reinstall ends it right here
+            self.root.geometry(f"{opened[0]}x{opened[1]}")
+            self.assertTrue(settle(lambda: saved() == opened), saved())  # back to the first size is a choice too
+            self.root.geometry(f"{wide}x{tall}+{l + 20}+{t + 10}")
+            self.assertTrue(settle(lambda: saved() == (wide, tall)), saved())
+        again = panel.window_place(saved(), Settings(self.state).value["position"], (l, t, r, b), ctypes.windll.user32.GetDpiForSystem() / 96)
+        self.assertEqual(again[:4], (wide, tall, l + 20, t + 10))
+
+    def test_where_the_window_opens(self):
+        screen, small = (0, 0, 2560, 1400), (0, 0, 1280, 700)
+        place = lambda *args, dpi=1.5: panel.window_place(*args, dpi)[:4]
+        self.assertEqual(place(None, None, screen), (1770, 1140, 395, 130))  # 1180 x 760 at 150%
+        self.assertEqual(place((2500, 1340), (20, 10), screen), (2500, 1340, 20, 10))
+        self.assertEqual(place((1500, 1354), (-12, 0), screen), (1500, 1354, -12, 0))  # pushed against the left edge
+        self.assertEqual(place((1770, 1140), (2000, 900), screen), (1770, 1140, 778, 214))  # brought back onto the screen
+        self.assertEqual(place((2500, 1340), (20, 10), small)[:2], (1280, 654))
+
+    def test_a_smaller_screen_does_not_change_the_size_that_was_saved(self):
+        Settings(self.state).set_geometry(10, 10, 5000, 4000)
+        view = self.make_panel()
+        self.root.deiconify()
+        self.root.update()
+        view.remember_geometry()
+        self.assertEqual(Settings(self.state).window_size(), (5000, 4000))
+
     def test_native_tray_close_hides_and_reopen_restores_the_same_window(self):
         from win_tray import TrayIcon, signal_tray, tray_window
         view = self.make_panel()

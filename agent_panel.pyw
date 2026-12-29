@@ -29,6 +29,7 @@ TITLE = APP_NAME
 
 DEFAULT_WIDTH, DEFAULT_HEIGHT = 1180, 760
 MIN_WIDTH, MIN_HEIGHT = 920, 580
+SIZE_SETTLE_MS = 800
 PENDING_SECONDS = 60
 OPEN_AGENT_SECONDS = 330  # opening a window for an agent may take a few rounds
 ALERT_SECONDS = 5  # how often an external plugin's alerts are asked for, unless its manifest says otherwise
@@ -63,6 +64,26 @@ def work_area(position=None):
         r = info.work
         return r.left, r.top, r.right, r.bottom
     return 0, 0, user.GetSystemMetrics(0), user.GetSystemMetrics(1)
+
+
+def window_place(size, position, area, dpi):
+    """(width, height, x, y, least width, least height) to open with. The size the user left is kept
+    as long as it fits the screen; only the size a new console starts with leaves a margin."""
+    l, t, r, b = area
+    edge, caption = round(8 * dpi), round(31 * dpi)  # the invisible border Windows puts around a window, and its title bar
+    min_w = min(round(MIN_WIDTH * dpi), max(640, r - l - 40))
+    min_h = min(round(MIN_HEIGHT * dpi), max(480, b - t - 80))
+    if size:
+        w, h = min(size[0], r - l), min(size[1], b - t - caption)
+    else:
+        w, h = min(round(DEFAULT_WIDTH * dpi), r - l - 36), min(round(DEFAULT_HEIGHT * dpi), b - t - 70)
+    w, h = max(min_w, w), max(min_h, h)
+    if position:
+        x = max(l - edge, min(position[0], r - w - edge))
+        y = max(t, min(position[1], b - h - caption))
+    else:
+        x, y = (l + r - w) // 2, (t + b - h) // 2
+    return w, h, x, y, min_w, min_h
 
 
 def dwm_attributes(theme):
@@ -355,17 +376,9 @@ class Panel:
         pos = (tuple(saved_pos)
                if isinstance(saved_pos, list) and len(saved_pos) == 2 and all(type(v) is int for v in saved_pos)
                else None)
-        l, t, r, b = work_area(pos)
         dpi = ctypes.windll.user32.GetDpiForSystem() / 96 if os.name == "nt" else 1.0
-        saved_size = self.settings.window_size()
-        base_w = saved_size[0] if saved_size else round(DEFAULT_WIDTH * dpi)
-        base_h = saved_size[1] if saved_size else round(DEFAULT_HEIGHT * dpi)
-        min_w = min(round(MIN_WIDTH * dpi), max(640, r - l - 40))
-        min_h = min(round(MIN_HEIGHT * dpi), max(480, b - t - 80))
-        w = max(min_w, min(base_w, r - l - 36))
-        h = max(min_h, min(base_h, b - t - 70))
-        x = (l + r - w) // 2 if not pos else min(max(l, pos[0]), r - w - 14)
-        y = (t + b - h) // 2 if not pos else min(max(t, pos[1]), b - h - 46)
+        w, h, x, y, min_w, min_h = window_place(self.settings.window_size(), pos, work_area(pos), dpi)
+        self.opened_size, self.size_timer = (w, h), None
 
         bg, _ = THEME_SURFACES[self.theme]
         root.title(TITLE)
@@ -411,6 +424,15 @@ class Panel:
     def _on_configure(self, event):
         if event.widget is self.root and not self.closed:
             self.webview.resize()
+            # Kept as soon as the user lets go: a reinstall or a shutdown ends the program without asking it to close.
+            if self.size_timer is not None:
+                self.root.after_cancel(self.size_timer)
+            self.size_timer = self.root.after(SIZE_SETTLE_MS, self._size_settled)
+
+    def _size_settled(self):
+        self.size_timer = None
+        if not self.closed and not self.hidden:
+            self.remember_geometry()
 
     # ==================== State & HTTP API Handlers ====================
     def snapshot(self):
@@ -884,7 +906,9 @@ class Panel:
                 return
             x, y = self.root.winfo_x(), self.root.winfo_y()
             w, h = self.root.winfo_width(), self.root.winfo_height()
-            if w > 100 and h > 100:
+            # The size it opened with is not the user's choice: a smaller screen may have cut it down.
+            if w > 100 and h > 100 and (w, h) != self.opened_size:
+                self.opened_size = None
                 self.settings.set_geometry(x, y, w, h)
             else:
                 self.settings.position(x, y)
@@ -946,6 +970,10 @@ class Panel:
             except tk.TclError:
                 pass
         self.poll_timer = None
+        if self.size_timer is not None:
+            with suppress(tk.TclError):
+                self.root.after_cancel(self.size_timer)
+            self.size_timer = None
         self.remember_geometry()
         if self.tray:
             self.tray.close()
