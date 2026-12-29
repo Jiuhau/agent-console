@@ -738,7 +738,7 @@ class WrongFiles(World):
             settings = Settings(self.home)
             settings.set_theme("light")
         self.assertEqual((settings.theme(), (self.home / "settings.json").read_text()), ("light", "[1]"))
-        self.assertEqual(settings.broken(), ("根节点必须是 JSON 对象", ""))
+        self.assertEqual(settings.broken(), ("最外层必须是一对花括号", ""))
 
     def test_a_missing_settings_file_is_no_problem(self):
         settings = Settings(self.home)

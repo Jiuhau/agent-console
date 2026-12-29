@@ -93,7 +93,7 @@ def read_object(path):
         return {}, "无法解析内容", False
     except OSError as err:
         return {}, f"无法读取（{err.strerror}）", True
-    return (value, "", False) if isinstance(value, dict) else ({}, "根节点必须是 JSON 对象", False)
+    return (value, "", False) if isinstance(value, dict) else ({}, "最外层必须是一对花括号", False)
 
 
 def file_problem(path):

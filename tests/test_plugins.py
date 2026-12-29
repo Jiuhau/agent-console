@@ -164,7 +164,7 @@ class States(Case):
         registry = self.registry()
         row = next(r for r in registry.page_data()["plugins"] if r["id"] == "demo")
         self.assertEqual((row["state"], row["canStart"]), ("stopped", True))
-        self.assertIn("无法连接插件的本机端口", row["reason"])
+        self.assertIn("插件可能未启动（无法连接本机端口）", row["reason"])
         calls = []
         registry.start("demo", popen=lambda args, **options: calls.append((args, options)))
         args, options = calls[0]
@@ -318,7 +318,7 @@ class Declared(Case):
         self.remote("anyone", provides={"addAgent": {}})
         answer = self.console(self.registry())._api_agent_accounts()
         self.assertEqual((answer["ok"], answer["accounts"]), (False, []))
-        self.assertIn("「示例」无法连接插件的本机端口", answer["error"])
+        self.assertIn("「示例」插件可能未启动（无法连接本机端口）", answer["error"])
 
     def test_the_first_in_navigation_order_does_it_and_the_other_is_told(self):
         for ident, order in (("alpha", 50), ("zeta", 10)):
