@@ -174,7 +174,7 @@ window.createPluginsPage = function (app) {
     }
     const html = '<div class="plugin-plan">' + plan.lines.map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') +
       list('将删除', plan.deletes) + list('将保留', plan.keeps) +
-      (plan.canDeleteData && plan.keeps.length ? '<p><label><input type="checkbox" id="pluginDeleteData"> 同时删除保留的数据（无法恢复）</label></p>' : '') +
+      (plan.canDeleteData && plan.keeps.length ? '<p><label><input type="checkbox" id="pluginDeleteData"> 删除本次及此前保留的数据（无法恢复）</label></p>' : '') +
       '</div>';
     dialog(plan.title, html, {
       label: '确认' + VERBS[action],

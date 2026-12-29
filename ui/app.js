@@ -368,7 +368,7 @@
   todo.kind('console', 'settings', {
     label: function () { return '设置文件'; },
     body: function (item) { return '<p>' + esc(item.text) + '</p><div class="btn-row">' + todo.button('seen', item, '知道了') + '</div>'; },
-    request: function () { return { path: '/api/settings/seen', body: {}, done: '已忽略此提醒' }; }
+    request: function () { return { path: '/api/settings/seen', body: {}, done: '已确认此提醒' }; }
   });
 
   const guide = window.createGuidePage({
