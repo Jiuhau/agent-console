@@ -734,7 +734,7 @@
     for (const page of PAGES) {
       html += '<button type="button" class="nav-item" data-nav="' + page.id + '">' +
         '<span class="nav-icon">' + (page.icon || '') + '</span>' +
-        '<span class="nav-label">' + esc(page.title) + '</span>' +
+        '<span class="nav-label" title="' + esc(page.title) + '">' + esc(page.title) + '</span>' +
         '<span class="nav-alert-dot' + (page.alertTone === 'danger' ? ' danger' : '') + '" data-nav-alert="' + page.id + '" title="' + esc(page.alert || '有待接管或待核实窗口') + '" style="display:none"></span>' +
         '<span class="nav-badge" data-nav-badge="' + page.id + '" style="display:none"></span>' +
       '</button>';

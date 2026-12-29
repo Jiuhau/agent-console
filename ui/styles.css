@@ -1020,6 +1020,23 @@ mark.hl {
 @media (max-width: 1080px) {
   .sidebar {
     width: 176px;
+    padding: 16px 8px 14px;
+  }
+  .brand-header {
+    gap: 8px;
+    padding: 4px 4px 16px;
+  }
+  .brand-title {
+    font-size: 14.5px;
+    white-space: nowrap;
+  }
+  .nav-item {
+    gap: 8px;
+    padding: 9px 8px;
+    font-size: 13px;
+  }
+  .nav-badge {
+    padding: 1px 6px;
   }
   .topbar {
     padding: 0 18px;
