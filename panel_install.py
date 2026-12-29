@@ -841,7 +841,7 @@ class Installer:
                 lines.append("当前为停用状态，安装后保持停用。")
             if (self.work / "kept" / ident).is_dir():
                 keeps = summarize([rel for rel, _, _ in walk(self.work / "kept" / ident)])
-                lines.append("将恢复上次卸载保留的数据。同名程序文件使用安装包版本，旧文件仍在 {self.work / 'kept' / ident}。")
+                lines.append(f"将恢复上次卸载保留的数据。同名程序文件使用安装包版本，旧文件仍在 {self.work / 'kept' / ident}。")
         elif action == "update":
             plugin = self._external(ident) or parse_manifest(target)
             name = item["name"]

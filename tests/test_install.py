@@ -237,7 +237,10 @@ class Lifecycle(Case):
         self.assertFalse((kept / "service.py").exists())
         self.assertEqual(self.trace()[-1], "uninstall:2.0.0:1")
 
-        self.assertIn("将恢复上次卸载保留的数据", " ".join(installer.plan("demo", "install")["lines"]))
+        preview = " ".join(installer.plan("demo", "install")["lines"])
+        self.assertIn("将恢复上次卸载保留的数据", preview)
+        self.assertIn(str(kept), preview)
+        self.assertNotRegex(preview, r"[{}]")
         self.assertTrue(self.do(installer, "install")["ok"])
         self.assertEqual((target / "data/settings.txt").read_text(), "mine")
         self.assertFalse(kept.exists())
