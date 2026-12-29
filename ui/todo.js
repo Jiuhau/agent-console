@@ -123,7 +123,7 @@ window.createTodoPage = function (app) {
       if (done) done();
       load();
     } catch (err) {
-      error.textContent = err.message || '没做成';
+      error.textContent = err.message || '操作失败';
     } finally {
       buttons.forEach(function (b) { b.disabled = false; });
     }

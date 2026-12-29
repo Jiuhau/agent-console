@@ -76,7 +76,7 @@ window.createGuidePage = function (app, initial) {
     try {
       next = await apiPost('/api/guide', body);
     } catch (err) {
-      showToast(err.message || '没做成');
+      showToast(err.message || '操作失败');
       return;
     }
     if (!next || !next.steps) return;
@@ -88,7 +88,7 @@ window.createGuidePage = function (app, initial) {
     shown = m;
     const guide = m.guide;
     dialog('安装说明 · ' + m.name, '<div class="install-guide">' +
-      (m.homepage ? '' : '<p class="install-note">还没有下载地址，用从文件安装</p>') +
+      (m.homepage ? '' : '<p class="install-note">暂无下载地址</p>') +
       '<p>' + (m.homepage ? button('打开下载页', 'data-guide-home', true) + ' ' : '') + button('从文件安装', 'data-guide-file', !m.homepage) + '</p>' +
       (guide.needs.length ? '<p class="form-label">需要先有</p><ul class="install-needs">' +
         guide.needs.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
@@ -108,7 +108,7 @@ window.createGuidePage = function (app, initial) {
   function dialogClick(e) {
     const copy = e.target.closest('[data-guide-copy]');
     if (copy) copyText(shown.guide.steps[Number(copy.getAttribute('data-guide-copy'))].commands.join('\n'), '已复制');
-    else if (e.target.closest('[data-guide-file]')) app.installFile().catch(function (err) { showToast(err.message || '没做成'); });
+    else if (e.target.closest('[data-guide-file]')) app.installFile().catch(function (err) { showToast(err.message || '操作失败'); });
     else if (e.target.closest('[data-guide-home]')) act({ action: 'homepage', id: shown.id });
   }
 
