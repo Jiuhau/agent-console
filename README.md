@@ -1,6 +1,6 @@
 # Agent Console（Agent 中控台）
 
-面向多款 AI 编程工具的 Windows 桌面外壳，通过插件统一管理账号额度、任务和模拟器。
+Agent Console 是面向 Windows 的轻量多 AI CLI 桌面中控台外壳，直驱官方 CLI、不做订阅反代，配合插件一站统筹多账号真实额度、看板派活、跨家接力、上下文自动续窗与模拟器独占门禁。
 
 ![MIT License](https://img.shields.io/badge/License-MIT-green)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
@@ -45,6 +45,18 @@
 尚未在未预装运行库的全新系统上验证。
 
 ## 安装
+
+### 一行快速安装
+
+在 PowerShell 5.1 或 7 中运行。命令直接执行主分支的未签名脚本，建议先阅读脚本。默认安装并启动最新正式版外壳。所有选定的 ZIP 均须与各自发行版的 SHA256SUMS.txt 完全匹配，才会开始安装。
+
+```powershell
+& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/Jiuhau/agent-console/main/scripts/bootstrap.ps1' -ErrorAction Stop).RawContentStream.ToArray()).TrimStart([char]0xFEFF)))
+```
+
+把参数追加到命令末尾。用 `-DryRun` 离线预览，用 `-Version 2.5.0` 指定外壳版本，用 `-WithPlugins @('herdwarden','emuwarden')` 选装两个插件的最新正式版。安装后按插件的「下一步」完成配置。引导脚本也接受 `-InstallDir`、`-DataDir`、`-NoAutostart` 和 `-NoLaunch`。
+
+### 手动下载核验安装
 
 从[最新发行版](https://github.com/Jiuhau/agent-console/releases/latest)下载 `agent-console-<版本>.zip`。插件包分别为 [Herdwarden](https://github.com/Jiuhau/herdwarden/releases) 的 `herdwarden-<版本>.zip` 和 [EmuWarden](https://github.com/Jiuhau/emuwarden/releases) 的 `emuwarden-<版本>.zip`。
 

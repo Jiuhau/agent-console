@@ -1,6 +1,6 @@
 # Agent Console
 
-AI コーディングツールの利用枠、タスク、エミュレーターをプラグインで一元管理する Windows デスクトップシェルです。
+Agent Console は公式 CLI を直接起動し、サブスクリプション通信のリバースプロキシを使わない Windows 向けの軽量なマルチ AI CLI デスクトップシェルで、プラグインで複数アカウントの実際の利用枠、ボードでのタスク割り当て、サービス間の引き継ぎ、コンテキスト上限時の新規ウィンドウへの自動移行、エミュレーターの排他制御を一元管理できます。
 
 ![MIT License](https://img.shields.io/badge/License-MIT-green)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
@@ -45,6 +45,18 @@ AI コーディングツールの利用枠、タスク、エミュレーター�
 ランタイム未導入の新規環境での検証は未実施です。
 
 ## インストール
+
+### 1 行でインストール
+
+PowerShell 5.1 または 7 で実行します。main ブランチの未署名スクリプトを直接実行するため、事前に内容を確認してください。既定では最新の安定版シェルを導入して起動します。選択したすべての ZIP が各リリースの SHA256SUMS.txt と一致した場合のみ導入を開始します。
+
+```powershell
+& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/Jiuhau/agent-console/main/scripts/bootstrap.ps1' -ErrorAction Stop).RawContentStream.ToArray()).TrimStart([char]0xFEFF)))
+```
+
+コマンドの末尾に引数を追加します。`-DryRun` でオフライン確認、`-Version 2.5.0` でシェルの版を指定し、`-WithPlugins @('herdwarden','emuwarden')` で両プラグインの最新安定版を導入できます。導入後は各プラグインの「下一步」に従って設定します。このスクリプトでは `-InstallDir`、`-DataDir`、`-NoAutostart`、`-NoLaunch` も指定できます。
+
+### 手動ダウンロードと検証
 
 [最新リリース](https://github.com/Jiuhau/agent-console/releases/latest)から `agent-console-<バージョン>.zip` を取得します。プラグインは [Herdwarden](https://github.com/Jiuhau/herdwarden/releases) の `herdwarden-<バージョン>.zip` と [EmuWarden](https://github.com/Jiuhau/emuwarden/releases) の `emuwarden-<バージョン>.zip` です。
 
