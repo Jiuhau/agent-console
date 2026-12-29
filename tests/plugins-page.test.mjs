@@ -39,14 +39,18 @@ test('a manager that would fill empty pages comes first, once, and names them', 
 
 test('with nothing missing the installed ones come first, adding a source folded away', async () => {
   const s = await draw([card('one', '甲卡'), { ...card('two', '乙卡'), reason: '「添加 Agent」现在用的是插件「甲」的' }], []);
-  assert.match(s.html(), /停用只是[\s\S]*甲卡[\s\S]*乙卡[\s\S]*现在用的是插件「甲」的[\s\S]*可以安装[\s\S]*data-plugin-pick[\s\S]*没有别的可装了[\s\S]*高级选项[\s\S]*添加来源/);
+  assert.match(s.html(), /停用插件不会关闭对应程序。[\s\S]*甲卡[\s\S]*乙卡[\s\S]*现在用的是插件「甲」的[\s\S]*可以安装[\s\S]*data-plugin-pick[\s\S]*暂无可安装的插件[\s\S]*高级选项[\s\S]*添加来源/);
   assert.doesNotMatch(s.html(), /plugin-advanced" open/);
+  assert.match(s.html(), /<time>v1\.0\.0<\/time>/);
+  assert.doesNotMatch(s.html(), /外部插件/);
+  const noVer = await draw([{ ...card('one', '无版本'), version: '' }], []);
+  assert.doesNotMatch(noVer.html(), /<time>/);
 });
 
 test('nothing installed at all: only what can be installed, no card', async () => {
   const s = await draw([], [{ id: 'm1', name: '某某管家', description: '', planned: true, fills: ['one'], pages: ['第一页'] }]);
   assert.match(s.html(), /可以安装[\s\S]*某某管家/);
-  assert.doesNotMatch(s.html(), /停用只是/);
+  assert.doesNotMatch(s.html(), /停用插件不会关闭对应程序。/);
 });
 
 test('a stopped plugin says why, what is being done and where the log is, and its button stays usable', async () => {
@@ -86,7 +90,7 @@ test('what an install command says to do next stays on the page', async () => {
 test('what a failed command printed stands below the message, and nothing when it printed nothing', async () => {
   const last = { seq: 1, ok: false, message: '没安装成', next: [], output: ['缺 a.json', '  先建它'] };
   const s = await draw([], [], [], undefined, { last });
-  assert.match(s.html(), /没安装成[\s\S]*最后打印的[\s\S]*<pre[^>]*>缺 a\.json\n  先建它<\/pre>/);
+  assert.match(s.html(), /没安装成[\s\S]*命令输出：[\s\S]*<pre[^>]*>缺 a\.json\n  先建它<\/pre>/);
   assert.doesNotMatch((await draw([], [], [], undefined, { last: { ...last, output: [] } })).html(), /<pre/);
 });
 

@@ -4,7 +4,7 @@
 
 window.createAddAgent = function ({ esc, apiGet, apiPost, showToast, renderAgentIcon, dialog, closeDialog, hint }) {
   const drafts = {};
-  const ADD = { title: '添加 Agent', label: '你想加什么', example: '再加一个 Claude 号', hint: '点开始后会打开一个窗口，它在里面一直做到完。要你登录时，它会在那里告诉你。' };
+  const ADD = { title: '添加 Agent', label: '你想加什么', example: '再加一个 Claude 号', hint: '将在新窗口执行，如需登录也在该窗口操作。' };
 
   function dispatchOff(a) { return a.dispatch === 'off' || a.mode === 'off'; }
   function usable(a) { return dispatchOff(a) || a.available !== false; }

@@ -166,7 +166,7 @@ test('a manager with a published package installs in one click, a home page gets
 });
 
 const install = (id, state, extra = {}) => ({ kind: 'install', id, state, text: id + ' 能做的事', optional: false, ...extra });
-const signIn = (state) => ({ kind: 'signIn', id: 'm1', title: '登录你的 AI', text: '有哪个登哪个', after: 1, state });
+const signIn = (state) => ({ kind: 'signIn', id: 'm1', title: '登录 AI 账号', text: '至少登录一个', after: 1, state });
 const welcome = (steps) => ({ visible: true, steps, plugins: 'a', managers: [manager({ id: 'm1', name: 'Abc 管家' }), manager({ id: 'm2', name: '乙管家' })] });
 
 test('the guide is the first screen and the first entry, with the steps the list gives as they stand', () => {
@@ -179,7 +179,7 @@ test('the guide is the first screen and the first entry, with the steps the list
   const html = s.elements['view-guide'].innerHTML;
   assert.match(html, /还差几步就能用/);
   assert.match(html, /<strong>安装 Abc 管家<\/strong>：m1 能做的事[\s\S]*未完成[\s\S]*data-guide-install="m1"/);
-  assert.match(html, /<strong>登录你的 AI<\/strong>：有哪个登哪个[\s\S]*等第 1 步/);
+  assert.match(html, /<strong>登录 AI 账号<\/strong>：至少登录一个[\s\S]*等第 1 步/);
   assert.match(html, /<strong>安装乙管家<\/strong>（可选）：m2 能做的事[\s\S]*data-guide-install="m2"[\s\S]*data-guide-skip="m2"[\s\S]*data-guide-close/);
   assert.equal(html.match(/data-guide-skip/g).length, 1);
 });

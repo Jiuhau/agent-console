@@ -157,9 +157,9 @@ class InTheConsole(Case):
         self.assertEqual(view.snapshot()["page"], "guide")
         data = view._api_guide()
         self.assertEqual([(s["kind"], s["id"], s["state"], s["text"]) for s in data["steps"]], [
-            ("install", "herdwarden", "todo", "看各个 AI 账号还剩多少额度，给 AI 派活"),
-            ("signIn", "herdwarden", "waiting", "Claude、Codex、Kimi、Antigravity、Pi，有哪个登哪个"),
-            ("install", "emulators", "todo", "不用安卓模拟器就跳过")])
+            ("install", "herdwarden", "todo", "查看账号额度，派发 AI 任务"),
+            ("signIn", "herdwarden", "waiting", "Claude、Codex、Kimi、Antigravity、Pi 至少登录一个"),
+            ("install", "emulators", "todo", "管理本机安卓模拟器")])
         self.assertEqual([(m["id"], m["name"], m["package"]) for m in data["managers"]],
                          [("herdwarden", "Herdwarden", True), ("emulators", "EmuWarden", True)])
         page = view.server.render_index((ROOT / "ui/index.html").read_text(encoding="utf-8"))
@@ -197,8 +197,8 @@ class InTheConsole(Case):
 class Placeholders(Case):
     """Pages of listed managers that are not on this computer."""
 
-    TITLES = {"status": ("额度", "装上后，这里会显示各个 AI 账号还剩多少额度。"), "map": ("工作台", "装上后，这里会显示在开的 AI 窗口和后台任务，哪件事在等你。"),
-              "dispatch": ("派活", "装上后，这里会显示一个活派给哪个账号、哪个模型。"), "emulators": ("模拟器", "装上后，这里会显示本机的安卓模拟器开没开、谁在用。")}
+    TITLES = {"status": ("额度", "显示各 AI 账号的剩余额度"), "map": ("工作台", "显示 AI 窗口、后台任务和待处理事项"),
+              "dispatch": ("派活", "显示任务分配的账号和模型"), "emulators": ("模拟器", "显示本机模拟器的开关状态和使用者")}
 
     def look(self, **kwargs):
         registry = self.registry(**kwargs)

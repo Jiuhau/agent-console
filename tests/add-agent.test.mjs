@@ -46,7 +46,7 @@ const one = { ok: true, accounts: [{ id: 'a1', client: 'claude', vendor: 'V', la
 
 test('add agent shows the hint its provider declared, or a general one', async () => {
   assert.match((await asking((add) => add.open(), one, '会开一个某某窗口')).dialogs[0].html, /form-hint">会开一个某某窗口</);
-  assert.match((await asking((add) => add.open(), one, '')).dialogs[0].html, /form-hint">点开始后会打开一个窗口/);
+  assert.match((await asking((add) => add.open(), one, '')).dialogs[0].html, /form-hint">将在新窗口执行，如需登录也在该窗口操作。<\/p>/);
   const none = await asking((add) => add.open(), { ok: false, error: '没有插件提供「添加 Agent」' });
   assert.deepEqual([none.dialogs.length, none.toasts[0]], [0, '没有插件提供「添加 Agent」']);
 });
