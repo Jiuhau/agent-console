@@ -41,7 +41,7 @@ def why_not_data(data_root):
         return ""  # only the link itself goes
     root = str(data_root.resolve()).casefold().rstrip("\\") + "\\"
     if not (data_root / MARK).is_file() or (str(APP_ROOT).casefold() + "\\").startswith(root):
-        return f"{data_root} 曾包含其他内容或包含安装目录，已跳过删除。请核对内容后仅删除所需文件"
+        return f"{data_root} 安装前已有其他内容或包含安装目录，不自动删除。请核对后仅删除所需文件"
     return ""
 
 
