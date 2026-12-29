@@ -145,7 +145,7 @@ def ask_console(data_root, body, timeout=None):
     if not isinstance(hello, dict) or hello.get("pid") != link.get("pid"):
         return None
     if not same_path(hello.get("dataDir"), Path(data_root).resolve()):
-        raise OtherConsole(f"当前运行的中控台使用设置目录 {hello.get('dataDir')}，而非 {data_root}。请退出该实例或删除 {Path(data_root) / LINK} 后重试")
+        raise OtherConsole(f"当前运行的中控台使用设置目录 {hello.get('dataDir')}，而非 {data_root}。操作未提交。请退出该中控台或删除 {Path(data_root) / LINK} 后重试")
     return hello if body.get("command") == "hello" else post(body, timeout)
 
 

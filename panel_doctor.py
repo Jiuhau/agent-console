@@ -136,7 +136,7 @@ def location(app_root):
     if not found:
         return finding("location", "位置文件", "bad", f"缺少 {file}，其他程序无法定位中控台", again)
     if not same_path(found.get("installDir"), app_root):
-        return finding("location", "位置文件", "bad", f"指向另一份中控台：{found.get('installDir')}", "请保留一份：卸载多余副本（运行其 uninstall.ps1），再打开保留的那份")
+        return finding("location", "位置文件", "bad", f"指向另一份中控台：{found.get('installDir')}", "先核对插件和数据。运行多余副本的 uninstall.ps1 预览卸载范围，再卸载并打开保留的副本")
     data_root = panel_config.installed_data_root(app_root)  # not the one this run was told
     if not data_root:
         return finding("location", "位置文件", "bad", f"{app_root / 'local.json'} 未记录设置目录", "重新安装中控台")
@@ -183,7 +183,7 @@ def one_plugin(plugin, record, installer, is_open):
         return row("bad", plugin.error, f"目录：{plugin.folder}，请重新安装")
     if record:
         if record["version"] != plugin.version:
-            return row("bad", f"记录版本为 {record['version']}，实际目录为 {plugin.version}（非通过中控台更换）", "请使用安装包重新安装")
+            return row("bad", f"记录版本为 {record['version']}，实际版本为 {plugin.version}，可能在中控台外更换过", "请使用安装包重新安装")
         if wrong := installer.damaged(plugin.id, record):
             return row("bad", f"缺失或被修改 {len(wrong)} 个文件：{'、'.join(wrong[:5])}{'…' if len(wrong) > 5 else ''}",
                        "使用原安装包重新安装以修复")
@@ -203,7 +203,7 @@ def one_plugin(plugin, record, installer, is_open):
     answered = value.get("version") if isinstance(value, dict) else None
     if isinstance(answered, str) and answered != plugin.version:
         return row("bad", f"运行中接口版本为 {answered}，安装版本为 {plugin.version}", "重新安装或停止旧进程后点击「启动」")
-    return row("ok", f"{about}，接口正常")
+    return row("ok", f"{about}，接口已响应")
 
 
 def plugins(app_root, data_root, is_open):
@@ -231,7 +231,7 @@ def plugins(app_root, data_root, is_open):
     here = {plugin.id for plugin in registry.listed} | ({journal.get("id")} if journal else set())
     for ident in sorted(records.keys() - here):
         rows.append(finding(f"plugin:{ident}", f"插件「{ident}」", "bad", "有安装记录但目录不存在",
-                            f"重新安装，或移除记录：{command_text('plugin', 'remove', ident, app_root=app_root)}"))
+                            f"重新安装，或删除安装记录和上一版备份：{command_text('plugin', 'remove', ident, app_root=app_root)}"))
     items, problems = installer.sources()
     rows += [finding("sources", "安装来源清单", "bad", text, "修复或删除该条目") for text in problems]
     return rows + leftovers(items, here)
