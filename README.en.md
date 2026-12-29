@@ -1,6 +1,6 @@
 # Agent Console
 
-A Windows desktop shell for managing AI coding quotas, tasks and emulators through plugins.
+Agent Console is a lightweight Windows desktop shell for multiple AI CLIs that runs official clients directly without proxying subscription access and uses plugins to show actual quotas across accounts, assign tasks on a board, hand work between providers, resume in a new window at the context limit and enforce exclusive emulator access.
 
 ![MIT License](https://img.shields.io/badge/License-MIT-green)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
@@ -45,6 +45,18 @@ A Windows desktop shell for managing AI coding quotas, tasks and emulators throu
 Installation on a clean system without the runtimes has yet to be verified.
 
 ## Installation
+
+### One-line quick install
+
+Run in PowerShell 5.1 or 7. This command executes the unsigned script from the main branch. Review it first. By default it installs and launches the latest stable shell. Installation starts only after every selected ZIP matches its release’s SHA256SUMS.txt.
+
+```powershell
+& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString((Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/Jiuhau/agent-console/main/scripts/bootstrap.ps1' -ErrorAction Stop).RawContentStream.ToArray()).TrimStart([char]0xFEFF)))
+```
+
+Append options to the command. Use `-DryRun` for an offline preview, `-Version 2.5.0` to pin the shell and `-WithPlugins @('herdwarden','emuwarden')` to install both latest stable plugins. Follow each plugin’s next steps to finish setup.The bootstrap also accepts `-InstallDir`, `-DataDir`, `-NoAutostart` and `-NoLaunch`.
+
+### Manual download and verification
 
 Download `agent-console-<version>.zip` from the [latest release](https://github.com/Jiuhau/agent-console/releases/latest). Plugin packages are `herdwarden-<version>.zip` from [Herdwarden](https://github.com/Jiuhau/herdwarden/releases) and `emuwarden-<version>.zip` from [EmuWarden](https://github.com/Jiuhau/emuwarden/releases).
 
