@@ -217,14 +217,14 @@ class Supervisor:
             ended = not self.registry.running(plugin.id) if watch.process else now >= watch.due
             if ended:
                 watch.fell = False
-                self._not_up(plugin, watch, f"启动后 {STABLE_SECONDS} 秒内退出（{reason}）", least=SETTLE_SECONDS)
+                self._not_up(plugin, watch, f"启动后 {STABLE_SECONDS} 秒内接口失去响应（{reason}）", least=SETTLE_SECONDS)
                 return
         if watch.phase == "starting":
             if now >= watch.deadline:
                 process = self.registry.started.get(plugin.id)
                 code = process.poll() if process else None
                 self._not_up(plugin, watch, f"等待 {START_SECONDS} 秒后健康检查仍未通过（{reason}）"
-                             + (f"；进程已退出，退出码 {code}" if code else ""))
+                             + (f"；启动命令已退出，退出码 {code}" if code else ""))
             return
         if not auto:
             return
