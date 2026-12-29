@@ -87,7 +87,7 @@ The default installation directory is `%LOCALAPPDATA%\Programs\AgentConsole`. Se
 1. Getting Started lists required and optional steps. You can skip steps or close the page. It disappears permanently once all steps are completed or skipped. It stays hidden if a plugin's main application was previously installed.
 2. Select 「Agent 中控台」 at the top left to manage plugins. Import a ZIP with 「从文件安装」 or supply an HTTPS URL and SHA-256 under 「高级选项」 → 「添加来源」. Review the planned actions and confirm installation.
 3. Follow 「下一步」 to finish setup. Plugins copied directly into the plugin directory run normally and require manual updates.
-4. Select 「卸载」 on the plugin card. Data is kept for reinstallation by default. Select 「保留的数据也一起删掉」 to delete it.
+4. Select 「卸载」 on the plugin card. Data is kept for reinstallation by default. Select 「同时删除保留的数据」 to delete it.
 
 ![Plugin management](docs/images/plugins.png)
 

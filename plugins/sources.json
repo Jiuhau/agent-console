@@ -4,14 +4,14 @@
      "version": "0.1.0.395",
      "url": "https://github.com/Jiuhau/herdwarden/releases/download/v0.1.0.395/herdwarden-0.1.0.395.zip",
      "sha256": "0b5ff1c37f40c29e6e74e9d5d6e74209c6fbfc530c172fd3c2bd7f81ebcebc73",
-     "description": "管几个 AI 账号的额度，在后台派活，看各个任务和窗口。",
+     "description": "管理 AI 账号额度、后台任务和窗口",
      "pages": [
-       {"id": "status", "title": "额度", "order": 10, "missing": "装上后，这里会显示各个 AI 账号还剩多少额度。", "icon": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/></svg>"},
-       {"id": "map", "title": "工作台", "order": 20, "missing": "装上后，这里会显示在开的 AI 窗口和后台任务，哪件事在等你。", "icon": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"6\" cy=\"6\" r=\"3\"/><circle cx=\"18\" cy=\"6\" r=\"3\"/><circle cx=\"18\" cy=\"18\" r=\"3\"/><path d=\"M9 6h6\"/><path d=\"M6 9v5a4 4 0 0 0 4 4h5\"/></svg>"},
-       {"id": "dispatch", "title": "派活", "order": 30, "missing": "装上后，这里会显示一个活派给哪个账号、哪个模型。", "icon": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M22 2 11 13\"/><path d=\"M22 2l-7 20-4-9-9-4z\"/></svg>"}
+       {"id": "status", "title": "额度", "order": 10, "missing": "显示各 AI 账号的剩余额度", "icon": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/></svg>"},
+       {"id": "map", "title": "工作台", "order": 20, "missing": "显示 AI 窗口、后台任务和待处理事项", "icon": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"6\" cy=\"6\" r=\"3\"/><circle cx=\"18\" cy=\"6\" r=\"3\"/><circle cx=\"18\" cy=\"18\" r=\"3\"/><path d=\"M9 6h6\"/><path d=\"M6 9v5a4 4 0 0 0 4 4h5\"/></svg>"},
+       {"id": "dispatch", "title": "派活", "order": 30, "missing": "显示任务分配的账号和模型", "icon": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M22 2 11 13\"/><path d=\"M22 2l-7 20-4-9-9-4z\"/></svg>"}
      ],
-     "setup": {"order": 10, "text": "看各个 AI 账号还剩多少额度，给 AI 派活",
-       "signIn": {"title": "登录你的 AI", "text": "Claude、Codex、Kimi、Antigravity、Pi，有哪个登哪个"}},
+     "setup": {"order": 10, "text": "查看账号额度，派发 AI 任务",
+       "signIn": {"title": "登录 AI 账号", "text": "Claude、Codex、Kimi、Antigravity、Pi 至少登录一个"}},
      "traces": [{"file": "%LOCALAPPDATA%\\Herdwarden\\location.json", "key": "install"}],
      "startup": [{"task": "Agent-Scheduler-Autostart"}],
      "guide": {
@@ -34,11 +34,11 @@
      "version": "2.1.361.14620",
      "url": "https://github.com/Jiuhau/emuwarden/releases/download/v2.1.361.14620/emuwarden-2.1.361.14620.zip",
      "sha256": "c7d049903ed6d32fc63e7ec89e71eee66bca5ad33a226664066f5cb5f7842f7e",
-     "description": "EmuWarden：管本机的安卓模拟器，谁在用、开关机。",
+     "description": "管理本机安卓模拟器的占用和开关",
      "pages": [
-       {"id": "emulators", "title": "模拟器", "order": 40, "missing": "装上后，这里会显示本机的安卓模拟器开没开、谁在用。", "icon": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2.5\"/><line x1=\"10\" y1=\"18\" x2=\"14\" y2=\"18\"/></svg>"}
+       {"id": "emulators", "title": "模拟器", "order": 40, "missing": "显示本机模拟器的开关状态和使用者", "icon": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2.5\"/><line x1=\"10\" y1=\"18\" x2=\"14\" y2=\"18\"/></svg>"}
      ],
-     "setup": {"order": 20, "text": "不用安卓模拟器就跳过", "optional": true},
+     "setup": {"order": 20, "text": "管理本机安卓模拟器", "optional": true},
      "traces": [{"file": "%LOCALAPPDATA%\\EmuWarden\\location.json", "key": "installDir"},
        {"file": "%LOCALAPPDATA%\\Programs\\EmuWarden\\EmuWarden.exe"}, {"run": "EmuWarden"}],
      "startup": [{"run": "EmuWarden"}],

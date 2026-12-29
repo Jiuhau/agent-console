@@ -31,7 +31,7 @@ window.createPluginsPage = function (app) {
       (managed && managed.updateTo ? actionButton('update', p.id, '更新到 v' + managed.updateTo, true) : '') +
       (managed && managed.canUninstall ? actionButton('uninstall', p.id, '卸载') : '');
     return '<article class="todo-card"><div class="card-line"><span class="status-pill ' + tone + '"><span class="dot"></span>' + esc(text) + '</span>' +
-        '<time>' + esc((p.version ? 'v' + p.version + ' · ' : '') + '外部插件') + '</time></div>' +
+        (p.version ? '<time>' + esc('v' + p.version) + '</time>' : '') + '</div>' +
       '<h2 class="inspector-title">' + esc(p.name) + '</h2>' +
       lines.filter(Boolean).map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') +
       (actions ? '<div class="btn-row">' + actions + '</div>' : '') + '</article>';
@@ -63,7 +63,7 @@ window.createPluginsPage = function (app) {
     if (!info) return '';
     return '<div class="plugin-sources-head"><h2 class="inspector-title">可以安装</h2>' + pickButton(info.available.length > 0) + '</div>' +
       (info.available.length ? info.available.map(offer).join('')
-        : '<p class="page-note">安装来源清单里没有别的可装了。拿到安装包（zip）的，用「从文件安装」选它。</p>');
+        : '<p class="page-note">暂无可安装的插件</p>');
   }
 
   function advanced() {
@@ -77,13 +77,13 @@ window.createPluginsPage = function (app) {
     const offers = state.install ? state.install.available : [];
     const waiting = offers.some(function (s) { return (s.fills || []).length; });
     const listed = state.items.map(card).join('');
-    const cards = listed && '<p class="page-note">停用只是不在中控台里加载，不会停掉对应的程序。</p>' + listed;
+    const cards = listed && '<p class="page-note">停用插件不会关闭对应程序。</p>' + listed;
     return (waiting ? installSection() + cards : cards + installSection()) + advanced();
   }
 
   // 插件自己的命令没做成时最后打印的几行，原样给人看。
   function printed(lines) {
-    return lines.length ? '<div class="plugin-printed"><p class="page-note">它的命令最后打印的：</p><pre tabindex="0">' + esc(lines.join('\n')) + '</pre></div>' : '';
+    return lines.length ? '<div class="plugin-printed"><p class="page-note">命令输出：</p><pre tabindex="0">' + esc(lines.join('\n')) + '</pre></div>' : '';
   }
 
   function notices() {
@@ -158,7 +158,7 @@ window.createPluginsPage = function (app) {
 
   function topbar() {
     return { title: '插件管理', pill: null,
-      actions: '<button type="button" class="btn btn-secondary" id="topReloadPluginsBtn" title="重新扫描插件目录 (F5)"><span>刷新</span></button>' };
+      actions: '<button type="button" class="btn btn-secondary" id="topReloadPluginsBtn" title="快捷键 F5"><span>刷新</span></button>' };
   }
 
   function list(title, items) {
@@ -174,7 +174,7 @@ window.createPluginsPage = function (app) {
     }
     const html = '<div class="plugin-plan">' + plan.lines.map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') +
       list('会删掉', plan.deletes) + list(action === 'uninstall' ? '会保留' : '会带过去的数据', plan.keeps) +
-      (plan.canDeleteData && plan.keeps.length ? '<p><label><input type="checkbox" id="pluginDeleteData"> 保留的数据也一起删掉（删了找不回来）</label></p>' : '') +
+      (plan.canDeleteData && plan.keeps.length ? '<p><label><input type="checkbox" id="pluginDeleteData"> 同时删除保留的数据（无法恢复）</label></p>' : '') +
       '</div>';
     dialog(plan.title, html, {
       label: '确认' + VERBS[action],
@@ -193,7 +193,7 @@ window.createPluginsPage = function (app) {
         '<input class="form-control" id="source-' + name + '" name="' + name + '" autocomplete="off" placeholder="' + esc(example) + '">';
     };
     dialog('添加安装来源', field('id', '标识（和安装包里的一致）', 'my-plugin') + field('name', '名称', '我的插件') + field('version', '版本', '1.0.0') +
-      field('url', '下载地址（https 网址或本机文件）', 'https://…/package.zip') + field('sha256', '安装包的 SHA-256', '64 位十六进制') +
+      field('url', '下载地址（https 网址或本机完整路径）', 'https://…/package.zip') + field('sha256', '安装包的 SHA-256', '64 位十六进制') +
       field('description', '说明（可不填）', ''), {
       label: '添加',
       run: async function () {
