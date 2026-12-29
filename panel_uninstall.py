@@ -41,7 +41,7 @@ def why_not_data(data_root):
         return ""  # only the link itself goes
     root = str(data_root.resolve()).casefold().rstrip("\\") + "\\"
     if not (data_root / MARK).is_file() or (str(APP_ROOT).casefold() + "\\").startswith(root):
-        return f"{data_root} 在安装前已包含其他内容，或包含安装目录，不自动删除。确认后请手动删除"
+        return f"{data_root} 安装前已有其他内容或包含安装目录，不自动删除。请核对后仅删除所需文件"
     return ""
 
 
@@ -53,15 +53,15 @@ def plan(data_root, remove_data, skip_plugins):
     found, _ = installer(data_root)
     records = found._records()
     if records and skip_plugins:
-        print(f"插件保留（-SkipPlugins）：{'、'.join(sorted(records))}，其程序将留在电脑上。")
+        print(f"跳过插件卸载（-SkipPlugins）：{'、'.join(sorted(records))}。外部程序将保留。若同时删除设置目录，其中的插件和数据也会删除。")
     for ident in sorted(records) if not skip_plugins else []:
         plugin = found._external(ident)
         what = [word for word, name in (("停止", "stop"), ("卸载", "uninstall")) if plugin and plugin.manage.get(name)]
-        print(f"插件「{plugin.name if plugin else ident}」：" + (f"执行{'、'.join(what)}命令，" if what else "") + "删除插件文件。"
-              + ("同时删除数据。" if remove_data else "保留数据，重装时自动恢复。"))
+        print(f"插件「{plugin.name if plugin else ident}」：" + (f"执行{'、'.join(what)}命令，" if what else "") + "删除插件文件和上一版备份。目录外的程序和数据由插件自行处理，可能保留。"
+              + ("同时删除插件数据，无法恢复。" if remove_data else "保留插件数据。重装时恢复，同名程序文件仍留在备份目录。"))
     for plugin in by_hand(found):
-        print(f"插件「{plugin.name}」为手动安装（{plugin.folder}），" + ("将停止插件并随设置目录删除；" if remove_data and not why_not_data(data_root) else "不予改动；")
-              + ("不会执行其卸载命令，如需卸载请先在插件管理页点击「卸载」。" if plugin.manage.get("uninstall") else "未提供卸载命令。"))
+        print(f"插件「{plugin.name}」为手动安装（{plugin.folder}），" + ("将尝试停止插件，设置目录内的文件会随目录删除；" if remove_data and not why_not_data(data_root) else "保留插件文件；")
+              + ("不会执行卸载命令，外部程序可能保留。如需卸载请先在插件管理页点击「卸载」。" if plugin.manage.get("uninstall") else "未提供卸载命令，外部程序可能保留。"))
     if not remove_data:
         print(f"保留设置与缓存目录：{data_root}。如需一并删除请加 -RemoveData。")
     elif why := why_not_data(data_root):
@@ -69,7 +69,7 @@ def plan(data_root, remove_data, skip_plugins):
     elif os.path.isjunction(data_root) or data_root.is_symlink():
         print(f"设置目录 {data_root} 是联接，仅删除联接本身，不改动 {os.path.realpath(data_root)}。")
     else:
-        print(f"删除设置与缓存：{data_root}")
+        print(f"删除设置与缓存目录及其中的插件文件和数据，无法恢复：{data_root}")
         for link in links(data_root):
             print(f"  {link} 是联接，只删联接，它指向的内容不动。")
     return 0
@@ -109,11 +109,11 @@ def remove_data(data_root):
                 print(f"插件「{plugin.name}」未能停止。")
     try:
         remove_tree(data_root, seconds=10)  # programs just stopped need a moment to let go
-        print(f"已删除设置与缓存：{data_root}")
+        print(f"已删除设置与缓存目录：{data_root}")
         return 0
     except OSError as err:
         last = err.filename or data_root
-    print(f"设置目录未能完全删除：{last} 仍被占用。关闭相关程序后请手动删除 {data_root}。")
+    print(f"设置目录未能完全删除：{last}。请检查占用情况，关闭相关程序后手动删除 {data_root}。")
     return 1
 
 

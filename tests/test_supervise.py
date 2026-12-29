@@ -225,7 +225,7 @@ class Watching(World):
             if self.watcher._watch("demo").phase == "up" and self.now - self.watcher._watch("demo").up_since > 5:
                 self.healthy["demo"] = False
         self.assertEqual((len(self.starts), len(self.watcher.given_up())), (3, 1))
-        self.assertIn("启动后 60 秒内退出", self.watcher.given_up()[0][1])
+        self.assertIn("启动后 60 秒内接口失去响应", self.watcher.given_up()[0][1])
 
     def alive(self):
         """Each start leaves a program behind that runs until told otherwise."""
@@ -265,7 +265,7 @@ class Watching(World):
         self.reg.started["demo"].code = 1
         self.step(seconds=5)
         self.assertEqual(self.watcher._watch("demo").failures, 1)
-        self.assertIn("启动后 60 秒内退出", self.log())
+        self.assertIn("启动后 60 秒内接口失去响应", self.log())
 
     def test_one_that_hangs_and_then_ends_counts_once(self):
         self.supervise()

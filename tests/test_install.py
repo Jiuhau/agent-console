@@ -311,7 +311,7 @@ class Lifecycle(Case):
         (target / "plugin.json").write_text(json.dumps({"id": "demo", "name": "n", "version": "0.1", "apiVersion": 1,
                                                         "manage": {"uninstall": {"command": [sys.executable, "-B", "setup.py"]}}}))
         installer = self.installer()
-        self.assertIn("非中控台安装", " ".join(installer.plan("demo", "uninstall")["lines"]))
+        self.assertIn("手动安装", " ".join(installer.plan("demo", "uninstall")["lines"]))
         self.assertTrue(self.do(installer, "uninstall")["ok"])
         self.assertEqual(self.trace(), ["uninstall:own:1"])
         self.assertTrue((target / "plugin.json").exists())
@@ -602,7 +602,7 @@ class FromAFile(Case):
         odd = self.home / "odd.zip"
         with zipfile.ZipFile(odd, "w") as out:
             out.writestr("plugin.json", '{"id": "../x", "name": "n", "version": "1"}')
-        for path, words in ((plain, "不是有效的插件安装包"), (text, "无法打开安装包"), (odd, "缺失或格式错误"), (self.home / "none.zip", "无法读取安装包"), ("x.zip", "完整路径"),
+        for path, words in ((plain, "不是有效的插件安装包"), (text, "无法打开安装包"), (odd, "格式有误"), (self.home / "none.zip", "无法读取安装包"), ("x.zip", "完整路径"),
                             ("\\\\server\\share\\x.zip", "完整路径")):
             with self.subTest(words), self.assertRaisesRegex(InstallError, words):
                 installer.plan_file(str(path))
