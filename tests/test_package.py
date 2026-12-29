@@ -124,7 +124,7 @@ class Whole(Case):
         self.assertEqual((self.data / "trace.txt").read_text().split()[-1], "uninstall:1.0.0:1")
         self.assertEqual((self.folder / ".install/kept/demo/data/settings.txt").read_text(), "mine")
         self.assertEqual([p.name for p in self.app.iterdir()], ["mine.txt"])
-        self.assertIn("示例管家」运行它的卸载命令", said)
+        self.assertIn("示例管家」执行卸载命令", said)
         self.assertIn("卸好了", said)
         self.assertEqual([*self.home.rglob("*.lnk"), *(self.home / "local").glob("AgentConsole*")], [])
 
@@ -163,7 +163,7 @@ class Whole(Case):
                                                         "manage": {"stop": {"command": [sys.executable, "-B", "sleep.py"]}}}), encoding="utf-8")
         code, said = self.uninstall("-RemoveData", "-Apply")
         self.assertEqual((code, self.data.exists(), self.app.exists()), (0, False, False), said)
-        self.assertEqual(("最多等 20 秒" in said, "没跑完" in said, "卸好了" in said, "Traceback" in said), (True, True, True, False), said)
+        self.assertEqual(("最多等待 20 秒" in said, "停止命令超时" in said, "卸好了" in said, "Traceback" in said), (True, True, True, False), said)
 
     def test_the_note_goes_when_the_folder_is_reached_through_a_link(self):
         real = self.home / "elsewhere"
@@ -181,7 +181,7 @@ class Whole(Case):
         with (self.data / "held.txt").open("w"):
             code, said = self.uninstall("-RemoveData", "-Apply")
         self.assertEqual((code, self.data.exists(), self.app.exists()), (1, True, False), said)
-        self.assertEqual(("held.txt" in said, "没删干净" in said, "手动删" in said, "卸好了" in said), (True, True, True, False), said)
+        self.assertEqual(("held.txt" in said, "未能完全删除" in said, "手动删" in said, "卸好了" in said), (True, True, True, False), said)
 
     def test_the_note_goes_without_python_too_but_not_one_of_another_copy(self):
         note = self.home / "local/AgentConsole/location.json"
