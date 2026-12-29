@@ -4,7 +4,7 @@
 
 window.createAddAgent = function ({ esc, apiGet, apiPost, showToast, renderAgentIcon, dialog, closeDialog, hint }) {
   const drafts = {};
-  const ADD = { title: '添加 Agent', label: '你想加什么', example: '再加一个 Claude 号', hint: '将在新窗口执行，如需登录也在该窗口操作。' };
+  const ADD = { title: '添加 Agent', label: '要添加的 Agent', example: '再加一个 Claude 号', hint: '将在新窗口执行，如需登录也在该窗口操作。' };
 
   function dispatchOff(a) { return a.dispatch === 'off' || a.mode === 'off'; }
   function usable(a) { return dispatchOff(a) || a.available !== false; }
@@ -21,7 +21,7 @@ window.createAddAgent = function ({ esc, apiGet, apiPost, showToast, renderAgent
     return '<select class="form-control ai-select" id="addAgentAccount" name="account"><button type="button"><selectedcontent></selectedcontent></button>' + rows.map(function (a) {
       const ok = usable(a);
       const quota = a.quota.filter(function (w) { return w.left != null; }).map(function (w) { return w.label + '剩 ' + Math.floor(w.left) + '%'; }).join(' · ');
-      const note = dispatchOff(a) ? ['派活停用', quota].filter(Boolean).join(' · ') : ok ? quota || '额度未知' : a.blocked || '现在用不了';
+      const note = dispatchOff(a) ? ['派活停用', quota].filter(Boolean).join(' · ') : ok ? quota || '额度未知' : a.blocked || '暂不可用';
       return '<option value="' + esc(a.id) + '"' + (best && a.id === best.id ? ' selected' : '') + (ok ? '' : ' disabled') + '>' +
         renderAgentIcon({ tool: a.client, name: '' }) +
         '<span class="ai-name">' + esc(a.vendor + (a.label !== a.vendor ? ' ' + (a.command || a.label) : '')) + '</span>' +
@@ -31,7 +31,7 @@ window.createAddAgent = function ({ esc, apiGet, apiPost, showToast, renderAgent
 
   function form(accounts, ask) {
     ask = ask || ADD;
-    return (ask.now ? '<div class="form-label">现在</div><p class="ask-now">' + esc(ask.now) + '</p>' : '') + '<label class="form-label" for="addAgentAccount">让谁来做</label>' + choices(accounts, ask.preferred) +
+    return (ask.now ? '<div class="form-label">现在</div><p class="ask-now">' + esc(ask.now) + '</p>' : '') + '<label class="form-label" for="addAgentAccount">执行账号</label>' + choices(accounts, ask.preferred) +
       '<label class="form-label" for="addAgentText">' + esc(ask.label) + '</label>' +
       '<textarea class="form-control" id="addAgentText" name="text" rows="3" maxlength="4000" placeholder="比如：' + esc(ask.example) + '">' + esc(drafts[ask.draft || ''] || '') + '</textarea>' +
       '<p class="form-hint">' + esc(ask.hint) + '</p>';
@@ -62,7 +62,7 @@ window.createAddAgent = function ({ esc, apiGet, apiPost, showToast, renderAgent
         await apiPost('/api/agents/open', Object.assign({}, ask.body, { account: data.get('account'), text: drafts[key] }));
         delete drafts[key];
         closeDialog();
-        showToast('窗口开好了，它已经在做');
+        showToast('窗口已打开，任务已开始');
       }
     });
     // Esc on an open list closes the list, not the whole dialog.

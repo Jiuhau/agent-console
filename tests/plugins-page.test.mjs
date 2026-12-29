@@ -31,7 +31,7 @@ test('a manager that would fill empty pages comes first, once, and names them', 
     [{ id: 'm1', name: '某某管家', description: '说明', planned: true, fills: ['one', 'two'], pages: ['第一页', '第二页'] }]);
   const html = s.html();
   assert.equal(html.split('某某管家').length, 2);
-  assert.match(html, /可以安装[\s\S]*某某管家[\s\S]*装上会多出这几页：第一页、第二页[\s\S]*还没有下载地址，拿到安装包后用「从文件安装」[\s\S]*安装说明[\s\S]*别的卡/);
+  assert.match(html, /可以安装[\s\S]*某某管家[\s\S]*安装后新增页面：第一页、第二页[\s\S]*暂无下载地址，需从文件安装[\s\S]*安装说明[\s\S]*别的卡/);
   assert.match(html, /<details class="plugin-advanced"><summary[^>]*>高级选项<\/summary>[\s\S]*添加来源/);
   s.view.listeners.click({ target: { closest: (x) => (x === '[data-plugin-guide]' ? { getAttribute: () => 'm1' } : null) } });
   assert.deepEqual(s.manuals, ['m1']);

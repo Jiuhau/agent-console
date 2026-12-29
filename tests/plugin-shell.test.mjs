@@ -144,7 +144,7 @@ test('the page of a manager that is not installed names it and opens its install
   assert.equal(s.elements.pagePill.className, 'page-pill');
   press(pane, '[data-plugin-get]');
   assert.equal(s.elements.modalTitle.textContent, '安装说明 · 某某管家');
-  assert.match(s.elements.modalContent.innerHTML, /还没有下载地址，用从文件安装[\s\S]*data-guide-file[^>]*>从文件安装[\s\S]*系统甲[\s\S]*第一步[\s\S]*run a\nrun b/);
+  assert.match(s.elements.modalContent.innerHTML, /暂无下载地址[\s\S]*data-guide-file[^>]*>从文件安装[\s\S]*系统甲[\s\S]*第一步[\s\S]*run a\nrun b/);
   assert.doesNotMatch(s.elements.modalContent.innerHTML, /data-guide-home/);
   press(s.elements.modalContent, '[data-guide-file]');
   assert.deepEqual(s.posts.at(-1), ['pick']);
@@ -162,7 +162,7 @@ test('a manager with a published package installs in one click, a home page gets
   home.c.switchPage('gone', false);
   press(home.elements['state-gone'], '[data-plugin-get]');
   assert.match(home.elements.modalContent.innerHTML, /data-guide-home[^>]*>打开下载页/);
-  assert.doesNotMatch(home.elements.modalContent.innerHTML, /还没有下载地址/);
+  assert.doesNotMatch(home.elements.modalContent.innerHTML, /暂无下载地址/);
 });
 
 const install = (id, state, extra = {}) => ({ kind: 'install', id, state, text: id + ' 能做的事', optional: false, ...extra });

@@ -42,15 +42,15 @@ window.createPluginsPage = function (app) {
   }
 
   function offer(s) {
-    const adds = (s.fills || []).length ? '<p>装上会多出这几页：' + esc(s.pages.join('、')) + '</p>' : '';
+    const adds = (s.fills || []).length ? '<p>安装后新增页面：' + esc(s.pages.join('、')) + '</p>' : '';
     if (s.planned) {
       return '<article class="todo-card"><div class="card-line"><span class="status-pill idle"><span class="dot"></span>没装</span></div>' +
         '<h2 class="inspector-title">' + esc(s.name) + '</h2><p>' + esc(s.description) + '</p>' + adds +
-        '<p>还没有下载地址，拿到安装包后用「从文件安装」。</p>' +
+        '<p>暂无下载地址，需从文件安装。</p>' +
         '<div class="btn-row">' + button('安装说明', 'data-plugin-guide="' + esc(s.id) + '" data-key="guide-' + esc(s.id) + '"', true) + '</div></article>';
     }
     return '<article class="todo-card"><div class="card-line"><span class="status-pill idle"><span class="dot"></span>' + (s.installed ? '已装' : '没装') + '</span>' +
-        '<time>' + esc('v' + s.version + (s.own ? ' · 自己加的' : '')) + '</time></div>' +
+        '<time>' + esc('v' + s.version + (s.own ? ' · 自定义来源' : '')) + '</time></div>' +
       '<h2 class="inspector-title">' + esc(s.name) + '</h2>' +
       (s.description ? '<p>' + esc(s.description) + '</p>' : '') + adds +
       '<p class="plugin-source">' + esc(s.url) + '</p>' +
@@ -173,7 +173,7 @@ window.createPluginsPage = function (app) {
       id = plan.id;
     }
     const html = '<div class="plugin-plan">' + plan.lines.map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') +
-      list('会删掉', plan.deletes) + list(action === 'uninstall' ? '会保留' : '会带过去的数据', plan.keeps) +
+      list('将删除', plan.deletes) + list('将保留', plan.keeps) +
       (plan.canDeleteData && plan.keeps.length ? '<p><label><input type="checkbox" id="pluginDeleteData"> 同时删除保留的数据（无法恢复）</label></p>' : '') +
       '</div>';
     dialog(plan.title, html, {
@@ -222,7 +222,7 @@ window.createPluginsPage = function (app) {
     try {
       await ask('install', id);
     } catch (err) {
-      showToast(err.message || '没做成');
+      showToast(err.message || '操作失败');
     }
   }
 
@@ -275,7 +275,7 @@ window.createPluginsPage = function (app) {
       }
     } catch (err) {
       pressed.disabled = false;
-      showToast(err.message || '没做成');
+      showToast(err.message || '操作失败');
     }
   }
 
